@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#120e24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Грёзы</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { font-size: 16px; min-height: 100dvh; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; background: rgba(18,14,36,.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #top b { color: var(--gold); }
+  #app { padding: 16px 16px calc(env(safe-area-inset-bottom) + 110px); max-width: 640px; margin: 0 auto; }
+  h2 { margin: .2em 0 .3em; font-size: 1.6em; }
+  .clue { font-family: var(--serif); font-size: 1.7em; color: var(--gold); margin: .2em 0 .5em; line-height: 1.15; }
+  .hand { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .hand.two { grid-template-columns: repeat(2, 1fr); }
+  .hand .slot { position: relative; }
+  .hand .slot .card { transition: transform .15s; }
+  .hand .slot:active .card { transform: scale(.96); }
+  .hand .slot.sel .card { box-shadow: 0 0 0 4px var(--gold), 0 0 24px rgba(255,207,92,.6); }
+  .hand .slot.mine .card, .hand .slot.dim .card { opacity: .45; }
+  .tag { position: absolute; top: 6px; left: 6px; background: var(--gold); color: #2a1d00; font-weight: 800; border-radius: 999px; min-width: 1.8em; height: 1.8em; padding: 0 .4em; display: grid; place-items: center; font-size: .9em; z-index: 2; }
+  .tag.r { left: auto; right: 6px; background: #fff; }
+  .tag.mineTag { background: #ddd; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(18,14,36,.95) 30%); display: flex; gap: 10px; z-index: 6; }
+  .bar button { flex: 1; font-size: 1.1em; padding: 1em; }
+  input[type=text] { width: 100%; font: inherit; font-size: 1.2em; padding: .9em 1em; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  input[type=text]:focus { border-color: var(--gold); }
+  .center { text-align: center; }
+  .hero { text-align: center; padding: 8vh 0 2vh; }
+  .hero .logo { font-family: var(--serif); font-size: 3em; color: var(--gold); }
+  .big { font-size: 3.2em; font-weight: 800; font-family: var(--serif); }
+  .plus { color: var(--ok); } .minus { color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: .5em; margin: 1em 0; }
+  .note { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .9em 1em; margin: .8em 0; line-height: 1.45; }
+  .waiting { animation: float 2.6s ease-in-out infinite; display: inline-block; }
+  details { margin-top: 2em; color: var(--muted); } summary { cursor: pointer; }
+  details button { margin-top: .6em; }
+  /* просмотр карты */
+  #viewer { position: fixed; inset: 0; background: rgba(8,6,16,.96); z-index: 20; display: none; flex-direction: column; padding: calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 14px); }
+  #viewer.on { display: flex; }
+  #vTop { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  #vTop .grow { flex: 1; }
+  #vTop button { padding: .5em .9em; }
+  #vImg { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px 0; touch-action: pan-y; }
+  #vImg .card { height: 100%; max-width: 100%; max-height: 100%; }
+  #vNav { display: flex; gap: 10px; }
+  #vNav .ghost { flex: 0 0 auto; width: 3.2em; font-size: 1.3em; padding: .6em 0; }
+  #vAct { flex: 1; font-size: 1.1em; }
+  #sheet { position: fixed; inset: 0; background: rgba(8,6,16,.96); z-index: 30; display: none; flex-direction: column; gap: 14px; padding: calc(env(safe-area-inset-top) + 16px) 16px 16px; }
+  #sheet.on { display: flex; }
+  #sheet .card { width: 42%; align-self: center; }
+</style>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><span id="meName"></span><span class="grow"></span><span id="meInfo"></span></div>
+<div id="app"></div>
+<div class="bar" id="bar" style="display:none"></div>
+
+<div id="viewer">
+  <div id="vTop"><span id="vTitle"></span><span class="grow"></span><button class="ghost" id="vClose">✕</button></div>
+  <div id="vImg"></div>
+  <div id="vNav"><button class="ghost" id="vPrev">‹</button><button id="vAct"></button><button class="ghost" id="vNext">›</button></div>
+</div>
+
+<div id="sheet">
+  <h2>Ваша ассоциация</h2>
+  <div id="sheetCard"></div>
+  <input type="text" id="clueInput" maxlength="90" placeholder="Слово, фраза, строчка из песни…" autocomplete="off" enterkeyhint="done">
+  <div class="muted">Можно оставить пустым и сказать ассоциацию вслух.</div>
+  <div style="display:flex;gap:10px"><button class="ghost" id="sheetBack" style="flex:1">Назад</button><button id="sheetOk" style="flex:2">Загадать</button></div>
+</div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('grezy_room') || '';
+const KEY = () => 'grezy_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('grezy_room', urlRoom); history.replaceState(null, '', '/'); }
+let S = null, es = null, sel = [], viewer = null, tellCard = null, lastKey = '', lastPhase = '';
+const P = (id) => S.players.find((p) => p.id === id);
+const img = (id) => `<div class="card"><img src="/card/${encodeURIComponent(id)}" alt="" draggable="false"></div>`;
+
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
+function buzz(ms = 30) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+async function post(url, body) {
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' }));
+}
+async function act(type, extra = {}) {
+  const r = await post('/api/act', { token, room, type, ...extra });
+  if (r.error) toast(r.error); else buzz();
+  return !r.error;
+}
+
+// ——— вход ———
+function showJoin(msg) {
+  $('#top').style.display = 'none'; $('#bar').style.display = 'none';
+  $('#app').innerHTML = `<div class="hero"><div class="logo">Грёзы</div><div class="muted">игра на ассоциации</div></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране игры)" autocapitalize="characters" autocomplete="off" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.15em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="16" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('grezy_name') || '')}">
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em;padding:1em">Войти в игру</button>
+    ${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const go = async () => {
+    const name = $('#nameInput').value.trim();
+    if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв — он на экране игры'); }
+    const r = await post('/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; return toast(r.error); }
+    room = r.room; localStorage.setItem('grezy_room', room);
+    token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('grezy_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go;
+  const other = $('#otherRoom'); if (other) other.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; $('#roomInput').focus(); };
+  $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.unknown || d.kicked) {
+      es.close(); localStorage.removeItem(KEY()); token = null; closeViewer();
+      if (d.noRoom) { room = ''; localStorage.removeItem('grezy_room'); }
+      return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код комнаты с экрана' : '');
+    }
+    S = d; render();
+  };
+  es.onerror = () => { if (S) $('#meInfo').innerHTML = '<span class="minus">нет связи…</span>'; };
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+
+// ——— просмотр карты ———
+function openViewer(list, index, mode) { viewer = { list, index, mode }; drawViewer(); $('#viewer').classList.add('on'); }
+function closeViewer() { viewer = null; $('#viewer').classList.remove('on'); }
+function drawViewer() {
+  if (!viewer) return;
+  const { list, index, mode } = viewer;
+  const card = list[index];
+  $('#vImg').innerHTML = img(card);
+  const isTable = mode === 'vote' || mode === 'table';
+  $('#vTitle').textContent = isTable ? `Карта №${index + 1} из ${list.length}` : `${index + 1} / ${list.length}`;
+  const a = $('#vAct');
+  a.style.visibility = 'visible'; a.disabled = false;
+  if (mode === 'tell') a.textContent = 'Загадать эту карту';
+  else if (mode === 'pick') a.textContent = S.need > 1 ? (sel.includes(card) ? 'Убрать из выбора' : `Выбрать (${sel.length}/${S.need})`) : 'Выложить эту карту';
+  else if (mode === 'vote') {
+    const mine = S.myCards.includes(index);
+    a.textContent = mine ? 'Это ваша карта' : S.myVote === index ? 'Ваш голос ✓' : `Голосую за №${index + 1}`;
+    a.disabled = mine;
+  } else a.style.visibility = 'hidden';
+}
+$('#vClose').onclick = closeViewer;
+$('#vPrev').onclick = () => { viewer.index = (viewer.index - 1 + viewer.list.length) % viewer.list.length; drawViewer(); };
+$('#vNext').onclick = () => { viewer.index = (viewer.index + 1) % viewer.list.length; drawViewer(); };
+let tx = null;
+$('#vImg').addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
+$('#vImg').addEventListener('touchend', (e) => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 50) (dx < 0 ? $('#vNext') : $('#vPrev')).click(); });
+$('#vAct').onclick = async () => {
+  const { list, index, mode } = viewer, card = list[index];
+  if (mode === 'tell') { tellCard = card; closeViewer(); openSheet(); }
+  else if (mode === 'pick') {
+    if (S.need > 1) { sel = sel.includes(card) ? sel.filter((c) => c !== card) : [...sel, card].slice(-S.need); drawViewer(); lastKey = ''; render(); if (sel.length === S.need) closeViewer(); }
+    else if (await act('submit', { cards: [card] })) closeViewer();
+  } else if (mode === 'vote') { if (await act('vote', { index })) closeViewer(); }
+};
+
+// ——— ассоциация ———
+function openSheet() { $('#sheetCard').innerHTML = img(tellCard); $('#clueInput').value = ''; $('#sheet').classList.add('on'); setTimeout(() => $('#clueInput').focus(), 100); }
+$('#sheetBack').onclick = () => { $('#sheet').classList.remove('on'); tellCard = null; };
+const submitTell = async () => { if (await act('tell', { card: tellCard, clue: $('#clueInput').value })) { $('#sheet').classList.remove('on'); tellCard = null; } };
+$('#sheetOk').onclick = submitTell;
+$('#clueInput').onkeydown = (e) => { if (e.key === 'Enter') submitTell(); };
+
+// ——— экраны ———
+function handGrid(cards, mode, opts = {}) {
+  return `<div class="hand ${cards.length <= 2 ? 'two' : ''}">${cards.map((c, i) => `<div class="slot ${sel.includes(c) && mode === 'pick' ? 'sel' : ''}" data-i="${i}">${img(c)}</div>`).join('')}</div>`;
+}
+function tableGrid(mode) {
+  const t = S.table;
+  return `<div class="hand ${t.length <= 4 ? 'two' : ''}">${t.map((x, i) => {
+    const mine = S.myCards.includes(i), voted = S.myVote === i;
+    const owner = x.owner !== undefined ? P(x.owner) : null;
+    const isSt = x.owner !== undefined && x.owner === S.storyteller;
+    return `<div class="slot ${mine && mode === 'vote' ? 'mine' : ''} ${voted ? 'sel' : ''}" data-i="${i}"><span class="tag">${i + 1}</span>${mine ? '<span class="tag r mineTag">ваша</span>' : ''}${isSt ? '<span class="tag r">★</span>' : ''}${img(x.card)}
+      ${owner ? `<div class="center" style="margin-top:.3em;font-size:.85em"><span class="dot" style="background:${owner.color}"></span> ${esc(owner.name)} ${x.voters && x.voters.length ? '· ' + x.voters.length + ' гол.' : ''}</div>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+function bindGrid(list, mode) {
+  document.querySelectorAll('#app .hand .slot').forEach((s) => (s.onclick = () => openViewer(list, Number(s.dataset.i), mode)));
+}
+function chips() {
+  return `<div class="chips">${S.players.filter((p) => p.done !== null).map((p) => `<span class="chip ${p.done ? 'done' : ''} ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} ${p.done ? '✓' : '…'}</span>`).join('')}</div>`;
+}
+function hostTools() {
+  if (!S.me.isHost || !['tell', 'pick', 'vote'].includes(S.phase)) return '';
+  return `<details><summary>Управление игрой</summary><p>Если кто‑то отключился и игра застряла:</p><button class="ghost" id="skipBtn">Не ждать отключившихся</button></details>`;
+}
+function setBar(html) { const b = $('#bar'); if (html) { b.innerHTML = html; b.style.display = 'flex'; } else { b.innerHTML = ''; b.style.display = 'none'; } }
+
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color;
+  $('#meName').textContent = me.name;
+  $('#meInfo').innerHTML = S.phase === 'lobby' ? '' : `очки: <b>${me.score}</b>`;
+  if (S.phase !== lastPhase) { closeViewer(); if (S.phase !== 'tell') { $('#sheet').classList.remove('on'); } sel = []; lastPhase = S.phase; if (S.phase === 'tell' && S.storyteller === me.id) buzz(150); }
+  const key = JSON.stringify([S.phase, me.hand, S.clue, S.table, S.myVote, S.mySubs, S.result, S.players, S.storyteller, sel, S.winners]);
+  if (key === lastKey) { drawViewer(); return; }
+  lastKey = key;
+  const isSt = S.storyteller === me.id;
+  const st = P(S.storyteller);
+  const app = $('#app');
+  setBar('');
+
+  if (S.phase === 'lobby') {
+    app.innerHTML = `<h2>Вы в игре!</h2><p class="muted">Смотрите на большой экран. Когда соберутся все (от 3 до 8 человек), нажмите «Начать».</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <details><summary>Не вы?</summary><button class="ghost" id="leaveBtn">Выйти из игры</button></details>`;
+    setBar(`<button id="startBtn" ${S.players.length < 3 ? 'disabled' : ''}>${S.players.length < 3 ? `Ждём игроков (${S.players.length}/3)` : 'Начать игру'}</button>`);
+    $('#startBtn').onclick = () => act('start');
+    $('#leaveBtn').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    return;
+  }
+
+  if (S.phase === 'tell') {
+    if (isSt) {
+      app.innerHTML = `<h2>Вы ведущий ✨</h2><p class="muted">Выберите карту и придумайте к ней ассоциацию. Не слишком очевидную — но чтобы кто‑нибудь угадал.</p>` + handGrid(me.hand, 'tell');
+      bindGrid(me.hand, 'tell');
+    } else {
+      app.innerHTML = `<h2><span class="waiting">⏳</span> ${esc(st?.name)} загадывает…</h2><p class="muted">А пока рассмотрите свои карты.</p>` + handGrid(me.hand, 'look');
+      bindGrid(me.hand, 'look');
+    }
+  } else if (S.phase === 'pick') {
+    const clue = S.clue ? `<div class="clue">«${esc(S.clue)}»</div>` : `<div class="clue muted" style="font-size:1.2em">Ассоциация звучит вслух — слушайте ведущего</div>`;
+    if (isSt || S.mySubs.length) {
+      app.innerHTML = clue + `<p>${isSt ? 'Ваша карта на столе.' : 'Карта выложена ✓'} Ждём остальных…</p><div class="hand two" style="width:60%">${S.mySubs.map((c) => `<div class="slot">${img(c)}</div>`).join('')}</div>` + chips();
+    } else {
+      app.innerHTML = clue + `<p class="muted">Выберите ${S.need > 1 ? '2 карты, которые' : 'карту, которая'} лучше всего подходит к ассоциации — чтобы другие подумали, что она ведущего.</p>` + handGrid(me.hand, 'pick');
+      bindGrid(me.hand, 'pick');
+      if (S.need > 1) {
+        setBar(`<button id="sendBtn" ${sel.length !== S.need ? 'disabled' : ''}>Выложить (${sel.length}/${S.need})</button>`);
+        $('#sendBtn').onclick = () => act('submit', { cards: sel });
+      }
+    }
+  } else if (S.phase === 'vote') {
+    const clue = S.clue ? `<div class="clue">«${esc(S.clue)}»</div>` : '';
+    if (isSt) {
+      app.innerHTML = clue + `<h2>Игроки угадывают…</h2>` + tableGrid('table') + chips();
+      bindGrid(S.table.map((t) => t.card), 'table');
+    } else {
+      app.innerHTML = clue + `<p>${S.myVote === null ? '<b>Какая карта — ведущего?</b> Нажмите на карту, чтобы рассмотреть и проголосовать.' : `Голос за №${S.myVote + 1} принят ✓ Можно передумать, пока голосуют остальные.`}</p>` + tableGrid('vote') + chips();
+      bindGrid(S.table.map((t) => t.card), 'vote');
+    }
+  } else if (S.phase === 'reveal') {
+    const d = (S.result && S.result.delta[me.id]) || 0;
+    const r = S.result || {};
+    let why = '';
+    if (isSt) why = r.kind === 'all' ? 'Все угадали — слишком просто.' : r.kind === 'nobody' ? 'Никто не угадал — слишком сложно.' : r.kind === 'some' ? `Угадали ${r.guessers.length}. Отлично!` : '';
+    else if (r.kind === 'all') why = 'Все угадали карту ведущего — за это очков не дают, а ведущий отступает.';
+    else if (r.kind === 'nobody') why = 'Никто не угадал карту ведущего.';
+    else if (r.guessers && r.guessers.includes(me.id)) why = 'Вы угадали карту ведущего! +3';
+    else why = 'Не угадали.';
+    const myVotes = S.table.filter((t) => t.owner === me.id).reduce((s, t) => s + (t.voters ? t.voters.length : 0), 0);
+    if (!isSt && myVotes) why += ` За вашу карту проголосовали: ${myVotes}.`;
+    app.innerHTML = `<div class="center" style="padding-top:2vh"><div class="big ${d > 0 ? 'plus' : d < 0 ? 'minus' : ''}">${d > 0 ? '+' : ''}${d}</div><p>${esc(why)}</p><p class="muted">Всего очков: ${me.score} из ${S.target}</p></div>` + tableGrid('table');
+    bindGrid(S.table.map((t) => t.card), 'table');
+    if (isSt || me.isHost) { setBar(`<button id="nextBtn">Следующий раунд →</button>`); $('#nextBtn').onclick = () => act('next'); }
+  } else if (S.phase === 'end') {
+    const sorted = [...S.players].sort((a, b) => b.score - a.score);
+    const place = sorted.findIndex((p) => p.id === me.id) + 1;
+    const win = S.winners.includes(me.id);
+    app.innerHTML = `<div class="center" style="padding-top:4vh"><div class="big">${win ? '🏆' : place + ' место'}</div><h2>${win ? 'Вы победили!' : 'Игра окончена'}</h2><p class="muted">Ваши очки: ${me.score}</p></div>
+      <div class="note">${sorted.map((p, i) => `${i + 1}. <span class="dot" style="background:${p.color}"></span> ${esc(p.name)} — <b>${p.score}</b>`).join('<br>')}</div>`;
+    if (me.isHost) { setBar(`<button id="againBtn">Сыграть ещё раз</button>`); $('#againBtn').onclick = () => act('start'); }
+  }
+  app.insertAdjacentHTML('beforeend', hostTools());
+  const sk = $('#skipBtn'); if (sk) sk.onclick = () => act('skip');
+  drawViewer();
+}
+
+connect();
+</script>
+</body>
+</html>

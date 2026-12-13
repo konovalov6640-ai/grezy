@@ -1,0 +1,9 @@
+{
+  "name": "grezy",
+  "version": "1.1.0",
+  "description": "Грёзы — игра на ассоциации: поле на ТВ, игроки с телефонов",
+  "private": true,
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

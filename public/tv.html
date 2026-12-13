@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Грёзы — игровое поле</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/qrcode.js"></script>
+<style>
+  body { overflow: hidden; font-size: clamp(14px, 1.15vw, 26px); }
+  #wrap { display: grid; grid-template-columns: minmax(260px, 26vw) 1fr; height: 100vh; }
+  aside { padding: 2.2vh 1.4vw; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 1.6vh; min-height: 0; background: rgba(0,0,0,.15); }
+  .logo { font-family: var(--serif); font-size: 2.1em; color: var(--gold); line-height: 1; }
+  .logo small { display: block; font-family: var(--sans); font-size: .38em; color: var(--muted); letter-spacing: .2em; text-transform: uppercase; margin-top: .4em; }
+  #boardBox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #board { width: 100%; height: 100%; }
+  #board .tok { transition: transform 1s cubic-bezier(.5,1.6,.4,1); }
+  #scores { display: grid; gap: .45em; }
+  .srow { display: grid; grid-template-columns: 1.1em 1fr auto; align-items: center; gap: .6em; font-size: 1.05em; }
+  .srow b { font-variant-numeric: tabular-nums; }
+  .srow.st .nm::after { content: " · ведущий"; color: var(--gold); font-size: .8em; }
+  .srow.off { opacity: .45; }
+  main { display: flex; flex-direction: column; min-height: 0; padding: 2.2vh 2vw; }
+  header { display: flex; align-items: center; gap: 1.2em; color: var(--muted); }
+  header .grow { flex: 1; }
+  #hdrRoom { color: var(--muted); }
+  header button { padding: .45em .9em; font-size: .85em; }
+  #stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; text-align: center; }
+  .big { font-family: var(--serif); font-size: 2.6em; line-height: 1.15; }
+  .clue { font-family: var(--serif); font-size: 3em; line-height: 1.1; color: var(--gold); max-width: 90%; text-shadow: 0 4px 30px rgba(255,207,92,.25); }
+  .clue.empty { font-size: 2em; color: var(--muted); font-style: italic; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em; }
+  .grid { display: grid; gap: 1.4vw; justify-content: center; }
+  .slot { position: relative; animation: pop .45s ease both; }
+  .num { position: absolute; top: -.6em; left: 50%; transform: translateX(-50%); background: var(--gold); color: #2a1d00; font-weight: 800; border-radius: 999px; min-width: 1.9em; height: 1.9em; display: grid; place-items: center; font-size: 1.15em; box-shadow: 0 4px 12px rgba(0,0,0,.4); z-index: 2; }
+  .owner { margin-top: .5em; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: .4em; }
+  .voters { display: flex; justify-content: center; gap: .3em; min-height: 1.2em; margin-top: .3em; flex-wrap: wrap; }
+  .voters .dot { width: 1.1em; height: 1.1em; box-shadow: 0 0 0 2px rgba(0,0,0,.4); }
+  .slot.stc .card { box-shadow: 0 0 0 4px var(--gold), 0 0 40px rgba(255,207,92,.55); }
+  .slot.stc::after { content: "★ карта ведущего"; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 1.2em); color: var(--gold); font-weight: 700; white-space: nowrap; }
+  .backs { display: flex; justify-content: center; }
+  .backs .back { width: 7vw; margin: 0 -1.2vw; animation: pop .4s ease both; }
+  .backs .back:nth-child(odd) { transform: rotate(-6deg); } .backs .back:nth-child(even) { transform: rotate(5deg); }
+  .verdict { font-family: var(--serif); font-size: 1.8em; }
+  .deltas { display: flex; flex-wrap: wrap; gap: .6em; justify-content: center; }
+  .deltas .chip b.plus { color: var(--ok); } .deltas .chip b.minus { color: var(--accent); }
+  /* лобби */
+  .lobby { display: grid; grid-template-columns: auto 1fr; gap: 4vw; align-items: center; text-align: left; width: 100%; max-width: 1400px; }
+  .qr { background: #fff; padding: 1.2vw; border-radius: 20px; width: min(34vh, 26vw); }
+  .qr svg, .qr img { width: 100%; height: auto; display: block; }
+  .url { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.5em; color: var(--gold); margin-top: .6em; word-break: break-all; text-align: center; }
+  .room { text-align: center; margin-top: .3em; color: var(--muted); font-size: 1.1em; }
+  .room b { color: var(--text); font-size: 1.6em; letter-spacing: .15em; margin-left: .3em; }
+  .alt { font-size: .8em; color: var(--muted); text-align: center; margin-top: .3em; }
+  .plist { display: flex; flex-wrap: wrap; gap: .7em; margin: 1.2em 0; }
+  .plist .chip { font-size: 1.2em; padding: .5em 1em; }
+  .plist .chip .x { opacity: .5; cursor: pointer; margin-left: .3em; }
+  .rules { color: var(--muted); line-height: 1.5; font-size: .95em; max-width: 46em; }
+  .row { display: flex; gap: 1em; align-items: center; flex-wrap: wrap; }
+  input[type=number] { width: 5em; font: inherit; padding: .5em; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .podium { display: flex; gap: 2vw; align-items: flex-end; justify-content: center; }
+  .podium .pl { text-align: center; }
+  .podium .bar { width: 9vw; border-radius: 14px 14px 0 0; display: grid; place-items: start center; padding-top: .6em; font-size: 2em; font-weight: 800; color: #1a1330; }
+  .waitfan { display: flex; justify-content: center; margin: 2vh 0; }
+  .waitfan .back { width: 7vw; animation: float 3s ease-in-out infinite; margin: 0 -1vw; }
+  .waitfan .back:nth-child(2) { animation-delay: .4s; transform: translateY(-1vh); } .waitfan .back:nth-child(3) { animation-delay: .8s; }
+  #offline { position: fixed; inset: 0; background: rgba(10,8,20,.85); display: none; place-items: center; font-size: 1.6em; z-index: 50; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <aside>
+    <div class="logo">Грёзы<small>игра на ассоциации</small></div>
+    <div id="boardBox"><svg id="board"></svg></div>
+    <div id="scores"></div>
+  </aside>
+  <main>
+    <header>
+      <span id="hdr"></span><span class="grow"></span><span id="hdrRoom"></span>
+      <button class="ghost" id="skipBtn" title="Не ждать отключившихся игроков">Не ждать</button>
+      <button class="ghost" id="fsBtn">⛶ На весь экран</button>
+    </header>
+    <section id="stage"></section>
+  </main>
+</div>
+<div id="offline">Нет связи с сервером игры… переподключаюсь</div>
+<script>
+'use strict';
+let S = null, lastStageKey = '', lastBoardTarget = -1, urlIdx = 0;
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('grezy_tv_room') || '';
+let es = null;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const P = (id) => S.players.find((p) => p.id === id);
+const img = (id) => `<div class="card"><img src="/card/${encodeURIComponent(id)}" alt=""></div>`;
+
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  const r = await fetch('/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+}
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#skipBtn').onclick = () => act('skip');
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    S = JSON.parse(e.data);
+    if (S.room && S.room !== roomCode) {
+      roomCode = S.room;
+      try { localStorage.setItem('grezy_tv_room', roomCode); } catch (err) {}
+      history.replaceState(null, '', '/tv?room=' + roomCode);
+    }
+    render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+// на бесплатном хостинге сервер засыпает без запросов — держим его бодрым, пока открыт экран
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+
+// ——— поле ———
+const COLS = 5;
+function cellPos(i) {
+  const row = Math.floor(i / COLS), c = i % COLS, col = row % 2 ? COLS - 1 - c : c;
+  return [col * 100 + 50, (rows() - 1 - row) * 100 + 50];
+}
+const rows = () => Math.ceil((S.target + 1) / COLS);
+function buildBoard() {
+  const n = S.target + 1, H = rows() * 100;
+  const svg = $('#board');
+  svg.setAttribute('viewBox', `0 0 500 ${H}`);
+  let path = '';
+  for (let i = 0; i < n; i++) { const [x, y] = cellPos(i); path += (i ? 'L' : 'M') + x + ' ' + y; }
+  let h = `<path d="${path}" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>`;
+  for (let i = 0; i < n; i++) {
+    const [x, y] = cellPos(i), t = i / (n - 1);
+    const hue = 260 - t * 220, special = i === 0 || i === n - 1 || i % 10 === 0;
+    h += `<circle cx="${x}" cy="${y}" r="${special ? 38 : 33}" fill="hsl(${hue} 55% ${special ? 42 : 28}%)" stroke="hsl(${hue} 70% 65% / .7)" stroke-width="${special ? 4 : 2}"/>`;
+    h += `<text x="${x}" y="${y + 9}" text-anchor="middle" font-size="26" font-weight="700" fill="rgba(255,255,255,.75)" font-family="system-ui">${i === n - 1 ? '★' : i}</text>`;
+  }
+  h += '<g id="toks"></g>';
+  svg.innerHTML = h;
+  lastBoardTarget = S.target;
+}
+function renderTokens() {
+  const g = $('#toks'); if (!g) return;
+  const seen = new Set();
+  const stack = {};
+  for (const p of S.players) {
+    const pos = Math.min(p.score, S.target);
+    const k = stack[pos] = (stack[pos] || 0) + 1;
+    const [x, y] = cellPos(pos);
+    const ang = (k - 1) * 1.3, rad = k === 1 ? 0 : 22;
+    const tx = x + Math.cos(ang) * rad, ty = y + Math.sin(ang) * rad;
+    let el = document.getElementById('tok' + p.id);
+    if (!el) {
+      el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      el.id = 'tok' + p.id; el.classList.add('tok');
+      el.innerHTML = `<circle r="22" stroke="#120e24" stroke-width="4"/><text y="8" text-anchor="middle" font-size="22" font-weight="800" fill="#120e24" font-family="system-ui"></text>`;
+      el.style.transform = `translate(${cellPos(0)[0]}px, ${cellPos(0)[1]}px)`;
+      g.appendChild(el);
+      el.getBoundingClientRect();
+    }
+    el.querySelector('circle').setAttribute('fill', p.color);
+    el.querySelector('text').textContent = p.name.slice(0, 1).toUpperCase();
+    el.style.transform = `translate(${tx}px, ${ty}px)`;
+    seen.add(el.id);
+  }
+  for (const el of [...g.children]) if (!seen.has(el.id)) el.remove();
+}
+
+function renderScores() {
+  const list = [...S.players].sort((a, b) => b.score - a.score);
+  $('#scores').innerHTML = list.map((p) => `<div class="srow ${p.id === S.storyteller ? 'st' : ''} ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}${p.online ? '' : ' (не в сети)'}</span><b>${p.score}</b></div>`).join('') || '<div class="muted">Пока никого нет</div>';
+}
+
+function chips() {
+  return `<div class="chips">${S.players.filter((p) => p.done !== null).map((p) => `<span class="chip ${p.done ? 'done' : ''} ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} ${p.done ? '✓' : '…'}</span>`).join('')}</div>`;
+}
+
+function clueHtml() {
+  return S.clue ? `<div class="clue">«${esc(S.clue)}»</div>` : `<div class="clue empty">Ведущий называет ассоциацию вслух</div>`;
+}
+
+function tableGrid(reveal) {
+  const n = S.table.length;
+  const rowsN = n <= 4 ? 1 : 2, cols = Math.ceil(n / rowsN);
+  const avail = reveal ? 50 : 56; // vh под карты
+  const h = Math.min(avail / rowsN - (reveal ? 7 : 3), 60);
+  const w = Math.min(h * 2 / 3, (70 / cols));
+  let html = `<div class="grid" style="grid-template-columns: repeat(${cols}, ${w.toFixed(2)}vh); row-gap:${reveal ? 3.5 : 3}vh">`;
+  S.table.forEach((t, i) => {
+    const isSt = reveal && t.owner === S.storyteller;
+    const o = reveal ? P(t.owner) : null;
+    html += `<div class="slot ${isSt ? 'stc' : ''}" style="animation-delay:${i * 0.08}s"><span class="num">${i + 1}</span>${img(t.card)}`;
+    if (reveal) {
+      html += `<div class="owner"><span class="dot" style="background:${o ? o.color : '#888'}"></span>${esc(o ? o.name : '—')}</div>`;
+      html += `<div class="voters">${(t.voters || []).map((v) => { const vp = P(v); return vp ? `<span class="dot" title="${esc(vp.name)}" style="background:${vp.color}"></span>` : ''; }).join('')}</div>`;
+    }
+    html += '</div>';
+  });
+  return html + '</div>';
+}
+
+function verdictText() {
+  const r = S.result, st = P(S.storyteller);
+  const nm = st ? esc(st.name) : 'Ведущий';
+  if (!r) return '';
+  if (r.kind === 'all') return `Все угадали карту — слишком очевидно! ${nm} отступает на 3 клетки.`;
+  if (r.kind === 'nobody') return `Никто не угадал — слишком загадочно! ${nm} отступает на 2 клетки.`;
+  if (r.kind === 'novotes') return 'Никто не проголосовал — очки не начислены.';
+  return `Угадали: ${r.guessers.map((g) => esc(P(g)?.name || '')).join(', ')}. Отличная ассоциация!`;
+}
+
+function renderStage() {
+  const st = P(S.storyteller);
+  const hdr = $('#hdr');
+  hdr.textContent = S.phase === 'lobby' ? 'Подключение игроков' : S.phase === 'end' ? 'Игра окончена' : `Раунд ${S.round} · ведущий: ${st ? st.name : '—'} · в колоде ${S.deckLeft}`;
+  $('#hdrRoom').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  $('#skipBtn').style.display = ['tell', 'pick', 'vote'].includes(S.phase) ? '' : 'none';
+
+  const key = JSON.stringify([S.phase, S.clue, S.table, S.result, S.subsCount, S.players.map((p) => [p.id, p.name, p.done, p.online, p.score]), S.info && S.info.urls, S.target, S.storyteller, S.room]);
+  if (key === lastStageKey) return;
+  lastStageKey = key;
+  const el = $('#stage');
+
+  if (S.phase === 'lobby') {
+    const urls = (S.info && S.info.urls) || [];
+    if (urlIdx >= urls.length) urlIdx = 0;
+    const base = urls[urlIdx] || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + '?r=' + S.room;
+    el.innerHTML = `<div class="lobby">
+      <div><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/\/$/, '').replace(/^https?:\/\//, ''))}</div><div class="room">код комнаты <b>${esc(S.room)}</b></div>
+        ${S.info && !S.info.hosted && S.info.names && S.info.names[urlIdx] ? `<div class="alt">сеть: ${esc(S.info.names[urlIdx])}</div>` : ''}
+        ${urls.length > 1 ? `<div class="alt">Телефон не открывает? Попробуйте другой адрес:<br>${urls.map((u, i) => i === urlIdx ? '' : `<button class="ghost" style="padding:.3em .7em;margin:.3em .2em 0;font-size:.95em" data-url="${i}">${esc(u.replace(/^http:\/\/|\/$/g, ''))}</button>`).join('')}</div>` : ''}
+        ${!urls.length ? '<div class="alt">Ноутбук не подключён к сети — подключите его к Wi‑Fi</div>' : ''}</div>
+      <div>
+        <div class="big">Наведите камеру телефона на QR‑код</div>
+        <p class="muted">${S.info && S.info.hosted ? 'Подойдёт любой интернет — Wi‑Fi или мобильный. Или откройте адрес вручную и введите код комнаты.' : 'Телефоны должны быть в той же Wi‑Fi сети, что и этот ноутбук, <b>с выключенным VPN</b>.'} От 3 до 8 игроков.</p>
+        <div class="plist">${S.players.map((p) => `<span class="chip ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}<span class="x" data-kick="${p.id}" title="Удалить">✕</span></span>`).join('') || '<span class="muted">Ждём игроков…</span>'}</div>
+        <div class="row"><button id="startBtn" ${S.players.length < 3 ? 'disabled' : ''}>Начать игру${S.players.length < 3 ? ` (ещё ${3 - S.players.length})` : ''}</button>
+          <label class="muted">Игра до <input type="number" id="target" min="10" max="99" value="${S.target}"> очков</label></div>
+        <p class="rules"><b>Как играть.</b> Ведущий выбирает на телефоне карту из руки и придумывает к ней ассоциацию — слово, фразу, строчку из песни. Остальные выбирают из своих рук карту, которая лучше всего подходит. Карты перемешиваются и появляются здесь — все, кроме ведущего, угадывают, какая из них карта ведущего. Если угадали все или никто — ведущий теряет очки, так что ассоциация должна быть не слишком простой и не слишком сложной.</p>
+      </div></div>`;
+    const target = url;
+    try { const q = qrcode(0, 'M'); q.addData(target); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = target; }
+    el.querySelectorAll('[data-url]').forEach((b) => (b.onclick = () => { urlIdx = Number(b.dataset.url); lastStageKey = ''; renderStage(); }));
+    $('#startBtn').onclick = () => act('start');
+    $('#target').onchange = (e) => act('target', { value: e.target.value });
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
+    return;
+  }
+
+  if (S.phase === 'tell') {
+    el.innerHTML = `<div class="waitfan"><div class="back"></div><div class="back"></div><div class="back"></div></div>
+      <div class="big"><span class="dot" style="background:${st?.color}"></span> ${esc(st?.name)} — ведущий</div>
+      <div class="muted" style="font-size:1.3em">выбирает карту и придумывает ассоциацию…</div>`;
+    return;
+  }
+  if (S.phase === 'pick') {
+    const n = Math.max(1, S.subsCount);
+    el.innerHTML = clueHtml() + `<div class="muted" style="font-size:1.2em">Выберите на телефоне карту, которая подходит к ассоциации${S.need > 1 ? ' (по 2 карты)' : ''}</div>
+      <div class="backs">${Array.from({ length: n }, (_, i) => `<div class="back" style="animation-delay:${i * 0.05}s"></div>`).join('')}</div>` + chips();
+    return;
+  }
+  if (S.phase === 'vote') {
+    el.innerHTML = clueHtml() + tableGrid(false) + `<div class="muted">Голосуйте на телефоне: какая карта — ведущего?</div>` + chips();
+    return;
+  }
+  if (S.phase === 'reveal') {
+    const d = S.result ? S.result.delta : {};
+    el.innerHTML = `<div class="clue" style="font-size:2.2em">${S.clue ? '«' + esc(S.clue) + '»' : ''}</div>` + tableGrid(true) +
+      `<div class="verdict">${verdictText()}</div>
+       <div class="deltas">${S.players.map((p) => { const v = d[p.id] || 0; return `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <b class="${v > 0 ? 'plus' : v < 0 ? 'minus' : ''}">${v > 0 ? '+' : ''}${v}</b></span>`; }).join('')}</div>
+       <button id="nextBtn">Следующий раунд →</button>`;
+    $('#nextBtn').onclick = () => act('next');
+    return;
+  }
+  if (S.phase === 'end') {
+    const sorted = [...S.players].sort((a, b) => b.score - a.score);
+    const top3 = [sorted[1], sorted[0], sorted[2]].filter(Boolean);
+    const maxS = Math.max(1, sorted[0]?.score || 1);
+    el.innerHTML = `<div class="big">${S.winners.length > 1 ? 'Победители' : 'Победитель'}: ${S.winners.map((w) => esc(P(w)?.name)).join(', ')} ✨</div>
+      <div class="podium">${top3.map((p) => `<div class="pl"><div style="font-size:1.3em;margin-bottom:.4em">${esc(p.name)}</div><div class="bar" style="background:${p.color};height:${(10 + 30 * p.score / maxS).toFixed(1)}vh">${p.score}</div></div>`).join('')}</div>
+      <div class="row" style="justify-content:center"><button id="againBtn">Сыграть ещё раз</button><button class="ghost" id="lobbyBtn">В лобби</button></div>`;
+    $('#againBtn').onclick = () => act('start');
+    $('#lobbyBtn').onclick = () => act('lobby');
+  }
+}
+
+function render() {
+  if (!S) return;
+  if (S.target !== lastBoardTarget) buildBoard();
+  renderTokens();
+  renderScores();
+  renderStage();
+}
+</script>
+</body>
+</html>
