@@ -160,6 +160,7 @@
     <span class="clock" id="clock"></span><span class="grow"></span>
     <span class="tag" id="roomTag"></span>
     <button class="ghost" id="advBtn" title="Перейти к следующему этапу">Дальше ⏭</button>
+    <button class="ghost" id="stopBtn" title="Завершить партию и вернуться в лобби">⏹ Завершить</button>
     <button class="ghost" id="sndBtn">🔊</button>
     <button class="ghost" id="fsBtn">⛶</button>
   </header>
@@ -209,6 +210,7 @@ async function act(type, extra = {}) {
 }
 $('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 $('#advBtn').onclick = () => act('advance');
+$('#stopBtn').onclick = () => { if (confirm('Завершить текущую партию? Все вернутся в лобби, игроки останутся подключены.')) act('lobby'); };
 $('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; unlockAudio(); };
 
 // ——— звук ———
@@ -327,6 +329,7 @@ function renderDash() {
   $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
   $('#hdr').textContent = S.phase === 'lobby' ? 'подключение экипажа' : S.watchNo ? `вахта ${S.watchNo}` : '';
   $('#advBtn').style.display = ['roles', 'meeting', 'vote', 'eject'].includes(S.phase) ? '' : 'none';
+  $('#stopBtn').style.display = S.phase === 'lobby' ? 'none' : '';
   markComps();
 }
 

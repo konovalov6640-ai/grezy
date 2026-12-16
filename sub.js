@@ -503,7 +503,7 @@ function act(R, body) {
       startGame(R); break;
     case 'lobby':
       if (!host) throw new Error('Нет прав');
-      R.phase = 'lobby'; R.event = null; R.winner = null; R.log = []; R.recap = null; R.flooded = {};
+      R.phase = 'lobby'; R.event = null; R.lastEvent = null; R.winner = null; R.log = []; R.recap = null; R.flooded = {}; R.darkUntil = 0; R.watchNo = 0; R.progress = 0; R.hull = 100; R.voteResult = null; R.ejected = null; R.caller = null;
       for (const x of R.players) { x.role = null; x.special = null; x.alive = true; x.tasks = []; }
       break;
     case 'task': {

@@ -78,6 +78,7 @@
     <header>
       <span id="hdr"></span><span class="grow"></span><span id="hdrRoom"></span>
       <button class="ghost" id="skipBtn" title="Не ждать отключившихся игроков">Не ждать</button>
+      <button class="ghost" id="stopBtn" title="Завершить партию и вернуться в лобби">⏹ Завершить</button>
       <button class="ghost" id="fsBtn">⛶ На весь экран</button>
     </header>
     <section id="stage"></section>
@@ -101,6 +102,7 @@ async function act(type, extra = {}) {
 }
 $('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 $('#skipBtn').onclick = () => act('skip');
+$('#stopBtn').onclick = () => { if (confirm('Завершить текущую партию? Все вернутся в лобби, игроки останутся подключены.')) act('lobby'); };
 
 function connect() {
   if (es) es.close();
@@ -221,6 +223,7 @@ function renderStage() {
   hdr.textContent = S.phase === 'lobby' ? 'Подключение игроков' : S.phase === 'end' ? 'Игра окончена' : `Раунд ${S.round} · ведущий: ${st ? st.name : '—'} · в колоде ${S.deckLeft}`;
   $('#hdrRoom').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
   $('#skipBtn').style.display = ['tell', 'pick', 'vote'].includes(S.phase) ? '' : 'none';
+  $('#stopBtn').style.display = S.phase === 'lobby' ? 'none' : '';
 
   const key = JSON.stringify([S.phase, S.clue, S.table, S.result, S.subsCount, S.players.map((p) => [p.id, p.name, p.done, p.online, p.score]), S.info && S.info.urls, S.target, S.storyteller, S.room]);
   if (key === lastStageKey) return;
