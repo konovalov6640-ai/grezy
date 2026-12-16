@@ -29,12 +29,35 @@ const ALARM_TITLES = {
 const ORDERS = ['Срочное погружение', 'Манёвр уклонения', 'Зарядить торпедные аппараты', 'Сеанс связи со штабом', 'Продувка балласта', 'Смена курса по приказу штаба'];
 const SPECIALS = {
   sonar: { name: 'Акустик', text: 'Один раз за игру можете тайно узнать, шпион ли выбранный игрок.' },
-  engineer: { name: 'Инженер', text: 'Видите, чей ремонт или откачка были настоящими, а кто только делал вид.' },
+  engineer: { name: 'Инженер', text: 'Дважды за игру можете мгновенно устранить аварию, приказ или реактор — но только в последние 10 секунд. На экране это выглядит как работа «аварийной бригады».' },
   captain: { name: 'Капитан', text: 'Один раз за игру можете наложить вето на голосование — тогда никого не выбросят.' },
 };
 
 const TASKS_PER_WATCH = 4;
-const EVENT_TIME = { alarm: 35, order: 35, silence: 20, reactor: 35 };
+const EVENT_TIME = { alarm: 35, order: 35, silence: 20, reactor: 35, cat: 15, show: 30, rollcall: 5, pitch: 30 };
+const INTRO_TIME = 38;       // длина записанного приветствия + запас
+const ENG_FIXES = 2;
+const ENG_WINDOW = 10;       // аварийный ремонт — только в последние N секунд
+const CAT_BONUS = 2, CAT_DMG = 2, CAT_EJECT_DMG = 3, SHOW_BONUS = 3, PITCH_BONUS = 3, PITCH_DMG = 5;
+const REACTIONS = ['🤨', '😱', '🐟', '🤡', '😂', '👀', '🔥', '🫡'];
+const SHOW_ORDERS = [
+  'Весь экипаж хором: «Есть, товарищ командир!»', 'Изобразите кита — все одновременно', 'Каждый называет свою любимую рыбу',
+  'Встаньте и отдайте честь главному экрану', 'Спойте первую строчку любой песни про море', 'Покажите, как вы плывёте брассом',
+  'Изобразите сирену подводной лодки', 'Сделайте три приседания для бодрости', 'Скажите соседу слева комплимент',
+  'Изобразите осьминога, который печатает на клавиатуре', 'Прорычите, как белый медведь на льдине', 'Все хором: «Погружение!»',
+];
+const JOKE_PROMPTS = [
+  'Что шпион прячет у себя в койке?', 'Что на самом деле кричит кок, когда пересаливает борщ?', 'Чем шпион оправдается, если его поймают?',
+  'Какую песню капитан поёт в душе?', 'Что написано в секретном дневнике Мурзика?', 'Самая странная вещь, найденная в торпедном аппарате?',
+  'Что штаб на самом деле передаёт шифровкой?', 'Какой у лодки пароль от Wi-Fi?', 'Почему акула плывёт за нами уже третий день?',
+  'Что вахтенный делает, когда никто не видит?', 'Какой сувенир экипаж привезёт со дна океана?', 'Чего боится настоящий подводник?',
+];
+const QUIPS = {
+  spy: ['{n} был(а) шпионом. Акулы не стали есть — побрезговали.', '{n} — шпион! Отправлен(а) обратно в штаб врага. Без обратного билета.', 'Шпион {n} раскрыт и выпущен. Дельфины уже пишут на него донос.', '{n} был(а) шпионом. Теперь шпионит за медузами.'],
+  crew: ['{n} не был(а) шпионом. Ушёл(ла) искать Атлантиду.', '{n} был(а) честным моряком. Теперь работает в цирке у дельфинов.', 'Невиновный {n} в океане. Экипажу должно быть стыдно.', '{n} не шпион. Зато теперь — лучший друг осьминогов.'],
+  hidden: ['{n} за бортом. Кем он(а) был(а) — знает только океан.', '{n} уплыл(а) в неизвестность. Тайна осталась тайной.'],
+  cat: ['Мурзика выпустили через торпедный аппарат. Он вернулся через пять минут. Обиженный. Миссия −3%.', 'Кот отправился в океан и вернулся с рыбой. Но обиду затаил: миссия −3%.'],
+};
 const REACTOR_HOLD = 5;      // секунд одновременного удержания
 const SAB_CD = 40;
 const ALARM_DMG = 20;
@@ -70,11 +93,11 @@ function createRoom(code) {
     code, tv: new Set(), lastActive: Date.now(),
     phase: 'lobby', // lobby | roles | watch | meeting | vote | eject | end
     players: [],
-    settings: { spies: 1, watch: 150, talk: 90, vote: 40, reveal: true, specials: true },
+    settings: { spies: 1, watch: 150, talk: 90, vote: 40, reveal: true, specials: true, intro: true, jokes: true },
     progress: 0, hull: 100, perTask: 3, watchNo: 0, endsAt: 0,
     codes: { lock: '0000', course: 0, until: 0, prevLock: '', prevCourse: -99 },
     event: null, lastEvent: null, nextEventAt: 0,
-    flooded: {}, darkUntil: 0, obj: null, veto: false,
+    flooded: {}, darkUntil: 0, obj: null, veto: false, joke: null, jokeWinner: null, votePhases: 0,
     log: [], caller: null, voteResult: null, ejected: null, winner: null, recap: null,
   };
   rooms.set(code, R);
@@ -93,7 +116,8 @@ setInterval(() => {
 const alive = (R) => R.players.filter((p) => p.alive);
 const spiesAlive = (R) => R.players.filter((p) => p.alive && p.role === 'spy').length;
 const crewAlive = (R) => R.players.filter((p) => p.alive && p.role === 'crew').length;
-const freshStats = () => ({ tasks: 0, fakeTasks: 0, repairs: 0, fakes: 0, sabs: 0, meetings: 0, silenceBreaks: 0, pumps: 0, votesForSpy: 0, votesCast: 0 });
+const freshStats = () => ({ tasks: 0, fakeTasks: 0, repairs: 0, fakes: 0, sabs: 0, meetings: 0, silenceBreaks: 0, pumps: 0, votesForSpy: 0, votesCast: 0, votesAgainst: 0, votesAny: 0, jokesWon: 0, catPets: 0, rollcallMiss: 0, engFixes: 0 });
+const fill = (t, name) => t.replace(/\{n\}/g, name);
 
 // ——— состояние для клиентов ———
 function eventView(ev, withReal) {
@@ -103,17 +127,25 @@ function eventView(ev, withReal) {
     names: ev.parts.map((x) => x.name), endsAt: ev.endsAt,
     holders: ev.type === 'reactor' ? [...ev.holders].map((id) => ev.nameOf[id]).filter(Boolean) : undefined,
     hold: ev.hold, holdNeed: REACTOR_HOLD, violators: ev.violators,
+    confirmer: ev.confirmerName, target: ev.targetName, petter: ev.petter,
   };
-  if (withReal) v.parts = ev.parts;
   return v;
 }
-function floodView(R, withReal) {
-  return Object.entries(R.flooded).map(([comp, f]) => ({ comp, real: f.real, need: PUMP_NEED, names: f.parts.map((x) => x.name), parts: withReal ? f.parts : undefined }));
+function floodView(R) {
+  return Object.entries(R.flooded).map(([comp, f]) => ({ comp, real: f.real, need: PUMP_NEED, names: f.parts.map((x) => x.name) }));
 }
-function baseState(R, withReal = false) {
+function jokeView(R, p) {
+  const j = R.joke;
+  if (!j) return null;
+  const v = { prompt: j.prompt, stage: j.stage, until: j.until, count: Object.keys(j.answers).length, total: R.players.length, winner: j.winner };
+  if (j.stage !== 'write') v.list = j.order.map((k) => ({ k, text: j.answers[k], votes: j.stage === 'done' ? Object.values(j.votes).filter((x) => x === k).length : undefined }));
+  if (p) { v.mine = j.answers[p.id] || null; v.myKey = String(p.id); v.myVote = j.votes[p.id] || null; }
+  return v;
+}
+function baseState(R) {
   const ended = R.phase === 'end';
   const le = R.lastEvent ? { ...R.lastEvent } : null;
-  if (le && !withReal) delete le.parts;
+  if (le) delete le.parts;
   return {
     game: 'sub', room: R.code, phase: R.phase, now: Date.now(), endsAt: R.endsAt, watchNo: R.watchNo,
     settings: R.settings, progress: Math.round(R.progress * 10) / 10, hull: R.hull,
@@ -125,7 +157,8 @@ function baseState(R, withReal = false) {
       role: ended || (R.settings.reveal && !p.alive) ? p.role : undefined,
       special: ended ? p.special : undefined,
     })),
-    event: eventView(R.event, withReal), flooded: floodView(R, withReal), darkUntil: R.darkUntil,
+    event: eventView(R.event), flooded: floodView(R), darkUntil: R.darkUntil, joke: jokeView(R, null),
+    jokeWinner: R.jokeWinner ? (R.players.find((x) => x.id === R.jokeWinner) || {}).name : null,
     lastEvent: le, log: ended ? R.log.slice() : R.log.slice(-7), caller: R.caller, voteResult: R.voteResult,
     ejected: R.ejected, winner: R.winner, recap: ended ? R.recap : null, vetoed: R.veto,
   };
@@ -138,8 +171,8 @@ function tvState(R) {
   return s;
 }
 function phoneState(R, p) {
-  const engineer = p.special === 'engineer' && p.alive;
-  const s = baseState(R, engineer);
+  const s = baseState(R);
+  s.joke = jokeView(R, p);
   const started = R.phase !== 'lobby';
   s.me = {
     id: p.id, name: p.name, color: p.color, alive: p.alive, isHost: R.players[0] === p,
@@ -150,12 +183,16 @@ function phoneState(R, p) {
     repaired: R.event ? R.event.parts.some((x) => x.name === p.name) || (R.event.type === 'silence' && R.event.violators.includes(p.name)) : false,
     holding: R.event && R.event.type === 'reactor' ? R.event.holders.has(p.id) : false,
     pumped: Object.entries(R.flooded).filter(([, f]) => f.parts.some((x) => x.name === p.name)).map(([c]) => c),
-    scan: p.scan, scanUsed: p.scanUsed, vetoUsed: p.vetoUsed, hintUsed: p.hintUsed,
+    scan: p.scan, scanUsed: p.scanUsed, vetoUsed: p.vetoUsed, hintUsed: p.hintUsed, engFixes: p.engFixes,
+    confirmer: R.event && R.event.type === 'show' && R.event.confirmerId === p.id,
+    called: R.event && R.event.type === 'rollcall' && R.event.targetId === p.id,
     stats: p.stats,
   };
   s.mates = started && p.role === 'spy' ? R.players.filter((x) => x.role === 'spy' && x !== p).map((x) => ({ name: x.name, color: x.color, alive: x.alive })) : [];
   s.obj = started && p.role === 'spy' && R.obj ? R.obj : null;
   s.comps = COMPS;
+  s.reactions = REACTIONS;
+  s.engWindow = ENG_WINDOW;
   return s;
 }
 
@@ -178,7 +215,7 @@ function hurt(R, n) { R.hull = Math.max(0, R.hull - n); }
 function makeObjective() {
   const comp = pick(COMPS);
   return pick([
-    { kind: 'alarmComp', comp, need: 2, text: `Устроить 2 аварии в отсеке «${comp}» (выбирайте отсек при диверсии)` },
+    { kind: 'alarmComp', comp, need: 2, text: `Устроить 2 аварии: ${comp} (выбирайте отсек при диверсии)` },
     { kind: 'flood', need: 2, text: 'Добиться, чтобы одновременно были затоплены 2 отсека' },
     { kind: 'dark', need: 2, text: 'Дважды отключить свет на главном экране' },
     { kind: 'fake', need: 2, text: 'Дважды «сделать вид» при ремонте, приказе или откачке' },
@@ -220,17 +257,21 @@ function startGame(R) {
     list.forEach((sp, i) => { crew[i].special = sp; });
   }
   for (const p of R.players) {
-    Object.assign(p, { alive: true, meetings: 1, sabReadyAt: 0, tasks: [], vote: undefined, scan: null, scanUsed: false, vetoUsed: false, hintUsed: false, pairCode: null, lastTouch: 0, stats: freshStats() });
+    Object.assign(p, { alive: true, meetings: 1, sabReadyAt: 0, tasks: [], vote: undefined, scan: null, scanUsed: false, vetoUsed: false, hintUsed: false, pairCode: null, lastTouch: 0, engFixes: ENG_FIXES, lastReact: 0, stats: freshStats() });
   }
   R.perTask = 100 / ((n - s) * TASKS_PER_WATCH * 2.5);
-  Object.assign(R, { progress: 0, hull: 100, watchNo: 0, log: [], winner: null, event: null, lastEvent: null, voteResult: null, ejected: null, caller: null, flooded: {}, darkUntil: 0, veto: false, recap: null });
+  Object.assign(R, { progress: 0, hull: 100, watchNo: 0, log: [], winner: null, event: null, lastEvent: null, voteResult: null, ejected: null, caller: null, flooded: {}, darkUntil: 0, veto: false, recap: null, joke: null, jokeWinner: null, votePhases: 0 });
   R.obj = { ...makeObjective(), count: 0, done: false };
-  R.phase = 'roles'; R.endsAt = Date.now() + ROLE_TIME * 1000;
+  if (R.settings.intro) { R.phase = 'intro'; R.endsAt = Date.now() + INTRO_TIME * 1000; }
+  else { R.phase = 'roles'; R.endsAt = Date.now() + ROLE_TIME * 1000; }
   log(R, `Лодка вышла в поход. На борту ${n} человек, среди них ${s === 1 ? 'один шпион' : s + ' шпиона'}.`);
 }
 
+function toRoles(R) { R.phase = 'roles'; R.endsAt = Date.now() + ROLE_TIME * 1000; }
+
 function startWatch(R) {
   R.watchNo++;
+  R.joke = null; R.jokeWinner = null;
   R.phase = 'watch';
   R.endsAt = Date.now() + R.settings.watch * 1000;
   R.event = null; R.lastEvent = null; R.caller = null; R.voteResult = null; R.ejected = null; R.darkUntil = 0;
@@ -261,17 +302,31 @@ function startEvent(R, type, bySpy, comp) {
   if (type === 'alarm') { comp = comp || pick(COMPS); title = ALARM_TITLES[comp]; }
   else if (type === 'order') { comp = 'Центральный пост'; title = pick(ORDERS); }
   else if (type === 'silence') { comp = 'Гидроакустика'; title = 'Режим тишины'; }
-  else { comp = 'Реакторный отсек'; title = 'Нестабильный реактор'; }
+  else if (type === 'reactor') { comp = 'Реакторный отсек'; title = 'Нестабильный реактор'; }
+  else if (type === 'cat') { comp = 'Центральный пост'; title = 'Мурзик уснул на пульте'; }
+  else if (type === 'show') { comp = 'Центральный пост'; title = pick(SHOW_ORDERS); }
+  else if (type === 'rollcall') { comp = 'Центральный пост'; title = 'Перекличка'; }
+  else { comp = 'Турбинный отсек'; title = 'Сильная качка'; }
   const nameOf = {};
   for (const p of R.players) nameOf[p.id] = p.name;
   R.event = {
     id: rnd(1e9), type, title, comp, need, real: 0, parts: [], bySpy, code: code4(),
     endsAt: Date.now() + EVENT_TIME[type] * 1000, holders: new Set(), hold: 0, violators: [], nameOf,
   };
+  const ev = R.event;
+  if (type === 'show') {
+    const living = alive(R);
+    const cap = living.find((x) => x.special === 'captain');
+    const c = cap || pick(living);
+    ev.confirmerId = c.id; ev.confirmerName = c.name;
+  }
+  if (type === 'rollcall') { const t = pick(alive(R)); ev.targetId = t.id; ev.targetName = t.name; ev.title = `Матрос ${t.name}, доложить!`; }
   R.lastEvent = null;
   const txt = {
     alarm: `🚨 ${title}: ${comp}!`, order: `📡 Срочный приказ: ${title}`,
     silence: '🤫 Рядом вражеская субмарина — режим тишины! Не трогайте телефоны.', reactor: '☢ Реактор нестабилен — двое должны одновременно удерживать стержни!',
+    cat: '🐈 Корабельный кот Мурзик уснул на пульте управления! Кто-нибудь, погладьте его.', show: `🎭 Приказ штаба: ${title}`,
+    rollcall: `📣 Перекличка: матрос ${ev.targetName || ''}, доложить!`, pitch: '🌊 Сильная качка! Удерживайте равновесие — наклоняйте телефон.',
   }[type];
   log(R, txt, 'alarm');
 }
@@ -281,7 +336,8 @@ function resolveEvent(R, ok) {
   if (!ev) return;
   const who = ev.parts.length ? ev.parts.map((x) => x.name).join(', ') : 'никто';
   let text = '';
-  if (ev.type === 'alarm') {
+  if (ok && ev.engFixed) text = `🛠 Аварийная бригада в последний момент справилась: «${ev.title}».`;
+  else if (ev.type === 'alarm') {
     if (ok) text = `✓ Авария «${ev.title}» устранена. Чинили: ${who}.`;
     else {
       hurt(R, ALARM_DMG);
@@ -302,13 +358,25 @@ function resolveEvent(R, ok) {
   } else if (ev.type === 'reactor') {
     if (ok) text = `✓ Реактор стабилизирован.`;
     else { hurt(R, REACTOR_DMG); text = `✗ Реактор не стабилизирован — корпус −${REACTOR_DMG}%.`; }
+  } else if (ev.type === 'cat') {
+    if (ok) { R.progress = Math.min(100, R.progress + CAT_BONUS); text = `🐈 ${ev.petter} погладил(а) Мурзика — он замурчал. Миссия +${CAT_BONUS}%.`; }
+    else { R.progress = Math.max(0, R.progress - CAT_DMG); text = `🐈 Мурзика никто не погладил. Он нажал хвостом не ту кнопку: миссия −${CAT_DMG}%.`; }
+  } else if (ev.type === 'show') {
+    if (ok) { R.progress = Math.min(100, R.progress + SHOW_BONUS); text = `🎭 Приказ штаба выполнен (подтвердил(а) ${ev.confirmerName}): миссия +${SHOW_BONUS}%.`; }
+    else text = '🎭 Приказ штаба не подтверждён. Штаб разочарован, но молчит.';
+  } else if (ev.type === 'rollcall') {
+    if (ok) text = `🫡 ${ev.targetName} на посту!`;
+    else { text = `😴 ${ev.targetName} спит на посту!`; const t = R.players.find((x) => x.id === ev.targetId); if (t) t.stats.rollcallMiss++; }
+  } else if (ev.type === 'pitch') {
+    if (ok) { R.progress = Math.min(100, R.progress + PITCH_BONUS); text = `✓ Качку выдержали (${who}). Миссия +${PITCH_BONUS}%.`; }
+    else { hurt(R, PITCH_DMG); text = `✗ Экипаж не удержался на ногах — корпус −${PITCH_DMG}%. Справились: ${ev.real} из ${ev.need}.`; }
   }
   const suspicious = (ev.type === 'alarm' || ev.type === 'order') && !ok && ev.parts.length >= ev.need;
   if (suspicious) text += ' Кто-то только делал вид!';
   log(R, text, ok ? 'ok' : 'bad');
-  R.lastEvent = { type: ev.type, title: ev.title, ok, names: ev.parts.map((x) => x.name), parts: ev.parts, real: ev.real, need: ev.need, violators: ev.violators, suspicious, at: Date.now() };
+  R.lastEvent = { type: ev.type, title: ev.title, ok, names: ev.parts.map((x) => x.name), real: ev.real, need: ev.need, violators: ev.violators, suspicious, engFixed: !!ev.engFixed, petter: ev.petter, target: ev.targetName, at: Date.now() };
   R.event = null;
-  R.nextEventAt = Date.now() + rint(40, 70) * 1000;
+  R.nextEventAt = Date.now() + (['cat', 'rollcall'].includes(ev.type) ? rint(20, 35) : rint(40, 70)) * 1000;
   checkWin(R);
 }
 
@@ -320,12 +388,44 @@ function startMeeting(R, caller) {
   R.endsAt = Date.now() + R.settings.talk * 1000;
   R.caller = caller ? caller.name : null;
   R.event = null; R.darkUntil = 0;
-  for (const p of R.players) { p.vote = undefined; if (R.event) R.event.holders.clear(); }
+  for (const p of R.players) p.vote = undefined;
+  R.joke = R.settings.jokes ? { prompt: pick(JOKE_PROMPTS), stage: 'write', until: Date.now() + Math.round(R.settings.talk * 0.45) * 1000, answers: {}, votes: {}, order: [], winner: null } : null;
   log(R, caller ? `📢 ${caller.name} созвал(а) экстренное собрание.` : `Вахта ${R.watchNo} окончена. Собрание в кают-компании.`);
 }
 
+function jokeToVote(R) {
+  const j = R.joke;
+  if (!j || j.stage !== 'write') return;
+  j.order = shuffle(Object.keys(j.answers));
+  j.stage = j.order.length >= 2 ? 'vote' : 'done';
+}
+function finishJoke(R) {
+  const j = R.joke;
+  R.jokeWinner = null;
+  if (!j) return;
+  if (j.stage === 'write') jokeToVote(R);
+  if (j.stage === 'vote') {
+    const cnt = {};
+    for (const k of Object.values(j.votes)) cnt[k] = (cnt[k] || 0) + 1;
+    let best = null, bestN = 0;
+    for (const k of j.order) if ((cnt[k] || 0) > bestN) { best = k; bestN = cnt[k]; }
+    j.stage = 'done';
+    if (best) {
+      const w = R.players.find((x) => String(x.id) === best);
+      if (w) {
+        w.stats.jokesWon++;
+        j.winner = { name: w.name, text: j.answers[best], votes: bestN };
+        if (w.alive) R.jokeWinner = w.id;
+        log(R, `🎤 Лучшая байка — ${w.name}: «${j.answers[best]}»${w.alive ? ' Его (её) голос сейчас весит 1,5.' : ''}`, 'hint');
+      }
+    }
+  }
+}
+
 function startVote(R) {
+  finishJoke(R);
   R.phase = 'vote';
+  R.votePhases++;
   R.veto = false;
   R.endsAt = Date.now() + R.settings.vote * 1000;
   for (const p of R.players) p.vote = undefined;
@@ -335,33 +435,43 @@ function tally(R) {
   const voters = alive(R);
   const counts = {};
   const skip = [], none = [];
+  const wt = (v) => (R.jokeWinner === v.id ? 1.5 : 1);
+  const sum = {};
   for (const v of voters) {
-    if (v.vote === undefined) none.push(v.id);
-    else if (v.vote === 'skip') skip.push(v.id);
-    else {
-      (counts[v.vote] = counts[v.vote] || []).push(v.id);
-      v.stats.votesCast++;
-      const t = R.players.find((x) => x.id === v.vote);
-      if (t && t.role === 'spy') v.stats.votesForSpy++;
-    }
+    if (v.vote === undefined) { none.push(v.id); continue; }
+    v.stats.votesAny++;
+    if (v.vote === 'skip') { skip.push(v.id); continue; }
+    (counts[v.vote] = counts[v.vote] || []).push(v.id);
+    sum[v.vote] = (sum[v.vote] || 0) + wt(v);
+    if (v.vote === 'cat') continue;
+    v.stats.votesCast++;
+    const t = R.players.find((x) => x.id === v.vote);
+    if (t) { t.stats.votesAgainst++; if (t.role === 'spy') v.stats.votesForSpy++; }
   }
   let top = null, topN = 0, tie = false;
-  for (const [id, arr] of Object.entries(counts)) {
-    if (arr.length > topN) { top = Number(id); topN = arr.length; tie = false; }
-    else if (arr.length === topN) tie = true;
+  for (const [id, n] of Object.entries(sum)) {
+    if (n > topN) { top = id; topN = n; tie = false; }
+    else if (n === topN) tie = true;
   }
-  const skipN = skip.length + none.length;
-  let ej = null;
-  if (!R.veto && top !== null && !tie && topN > skipN) ej = R.players.find((p) => p.id === top) || null;
-  R.voteResult = { counts, skip, none, tie, veto: R.veto };
-  if (ej) {
-    ej.alive = false;
-    R.ejected = { id: ej.id, name: ej.name, color: ej.color, role: R.settings.reveal ? ej.role : null };
-    log(R, `🚀 ${ej.name} выпущен(а) через торпедный аппарат.` + (R.settings.reveal ? (ej.role === 'spy' ? ' Это был шпион!' : ' Он(а) не был(а) шпионом.') : ''), ej.role === 'spy' && R.settings.reveal ? 'ok' : 'bad');
-  } else {
-    R.ejected = null;
-    if (!R.veto) log(R, tie ? 'Голоса разделились — никого не выбросили.' : 'Решили никого не выбрасывать.');
+  const skipN = skip.reduce((a, id) => a + wt({ id }), 0) + none.length;
+  const decided = !R.veto && top !== null && !tie && topN > skipN;
+  R.voteResult = { counts, skip, none, tie, veto: R.veto, weighted: R.jokeWinner };
+  R.ejected = null;
+  if (decided && top === 'cat') {
+    R.progress = Math.max(0, R.progress - CAT_EJECT_DMG);
+    const quip = pick(QUIPS.cat);
+    R.ejected = { cat: true, name: 'Мурзик', color: '#ffb547', role: null, quip };
+    log(R, '🐈 ' + quip, 'bad');
+  } else if (decided) {
+    const ej = R.players.find((p) => p.id === Number(top));
+    if (ej) {
+      ej.alive = false;
+      const quip = fill(pick(R.settings.reveal ? QUIPS[ej.role] : QUIPS.hidden), ej.name);
+      R.ejected = { id: ej.id, name: ej.name, color: ej.color, role: R.settings.reveal ? ej.role : null, quip };
+      log(R, `🚀 ${quip}`, ej.role === 'spy' && R.settings.reveal ? 'ok' : 'bad');
+    }
   }
+  if (!R.ejected && !R.veto) log(R, tie ? 'Голоса разделились — никого не выбросили.' : 'Решили никого не выбрасывать.');
   R.phase = 'eject';
   R.endsAt = Date.now() + EJECT_TIME * 1000;
 }
@@ -372,7 +482,17 @@ function buildRecap(R) {
   const spyScore = (x) => x.stats.sabs * 2 + x.stats.fakes * 2 + (x.alive ? 3 : 0);
   const crew = list.filter((x) => x.role === 'crew').sort((a, b) => crewScore(b) - crewScore(a));
   const spies = list.filter((x) => x.role === 'spy').sort((a, b) => spyScore(b) - spyScore(a));
-  return { players: list, mvp: crew[0] ? crew[0].id : null, bestSpy: spies[0] ? spies[0].id : null, obj: R.obj };
+  const titles = [];
+  const top = (arr, f, min = 1) => { let b = null; for (const x of arr) if (f(x) >= min && (!b || f(x) > f(b))) b = x; return b; };
+  const add = (emoji, title, x, why) => { if (x) titles.push({ emoji, title, id: x.id, name: x.name, why }); };
+  add('😱', 'Главный паникёр', top(list, (x) => x.stats.silenceBreaks), 'шумел(а) в режиме тишины');
+  add('🎭', 'Мастер делать вид', top(list, (x) => x.stats.fakes), 'чаще всех «чинил(а)» понарошку');
+  add('🤨', 'Самый подозрительный', top(list.filter((x) => x.role === 'crew'), (x) => x.stats.votesAgainst), 'невиновен, но собрал(а) больше всех голосов');
+  add('🎤', 'Лучший рассказчик', top(list, (x) => x.stats.jokesWon), 'автор лучших баек');
+  add('🐈', 'Любимец Мурзика', top(list, (x) => x.stats.catPets), 'гладил(а) кота');
+  add('😴', 'Соня на посту', top(list, (x) => x.stats.rollcallMiss), 'проспал(а) перекличку');
+  if (R.votePhases > 0) add('🐟', 'Рыба-молчун', list.find((x) => x.stats.votesAny === 0), 'ни разу не проголосовал(а)');
+  return { players: list, mvp: crew[0] ? crew[0].id : null, bestSpy: spies[0] ? spies[0].id : null, obj: R.obj, titles };
 }
 
 function checkWin(R) {
@@ -392,16 +512,16 @@ function checkWin(R) {
 }
 
 function pickEventType(R) {
-  const roll = rnd(100);
-  if (roll < 40) return 'alarm';
-  if (roll < 65) return 'order';
-  if (roll < 82) return 'reactor';
-  return 'silence';
+  const w = [['alarm', 26], ['order', 15], ['reactor', 14], ['silence', 10], ['cat', 9], ['show', 10], ['rollcall', 8], ['pitch', 8]];
+  let roll = rnd(w.reduce((a, x) => a + x[1], 0));
+  for (const [t, n] of w) { if (roll < n) return t; roll -= n; }
+  return 'alarm';
 }
 
 function tick(R) {
   if (R.phase === 'lobby' || R.phase === 'end') return;
   const now = Date.now();
+  if (R.phase === 'intro') { if (now >= R.endsAt) { toRoles(R); broadcast(R); } return; }
   if (R.phase === 'roles') { if (now >= R.endsAt) { startWatch(R); broadcast(R); } return; }
   if (R.phase === 'watch') {
     let ch = false;
@@ -422,6 +542,7 @@ function tick(R) {
     if (ch) broadcast(R);
     return;
   }
+  if (R.phase === 'meeting' && R.joke && R.joke.stage === 'write' && (now >= R.joke.until || Object.keys(R.joke.answers).length >= R.players.length)) { jokeToVote(R); broadcast(R); }
   if (R.phase === 'meeting' && now >= R.endsAt) { startVote(R); broadcast(R); }
   else if (R.phase === 'vote' && now >= R.endsAt) { tally(R); broadcast(R); }
   else if (R.phase === 'eject' && now >= R.endsAt) { if (!checkWin(R)) startWatch(R); broadcast(R); }
@@ -469,6 +590,22 @@ function join(R, name) {
 function removePlayer(R, p) {
   for (const r of p.streams) { sendTo(r, { kicked: true }); try { r.end(); } catch { /* */ } }
   R.players = R.players.filter((x) => x !== p);
+  if (R.phase === 'lobby' || R.phase === 'end') return;
+  log(R, `👋 ${p.name} покинул(а) лодку.`);
+  // напарник по «Синхронизации» получает обычное задание вместо парного
+  for (const x of R.players) for (const t of x.tasks) {
+    if (t.type === 'pair' && t.partnerId === p.id && !t.done) { const nt = pick(SOLO_TYPES.filter((y) => !x.tasks.some((z) => z.type === y))); Object.assign(t, { type: nt, title: TASK_TITLES[nt], partner: undefined, partnerId: undefined }); }
+  }
+  const ev = R.event;
+  if (ev) {
+    ev.holders.delete(p.id);
+    if ((ev.type === 'show' && ev.confirmerId === p.id) || (ev.type === 'rollcall' && ev.targetId === p.id)) { R.event = null; R.nextEventAt = Date.now() + 20000; }
+  }
+  if (R.joke) { delete R.joke.answers[p.id]; delete R.joke.votes[p.id]; R.joke.order = R.joke.order.filter((k) => k !== String(p.id)); }
+  if (R.jokeWinner === p.id) R.jokeWinner = null;
+  for (const x of R.players) if (x.vote === p.id) x.vote = undefined;
+  if (checkWin(R)) return;
+  if (R.phase === 'vote' && alive(R).every((x) => x.vote !== undefined)) tally(R);
 }
 
 function act(R, body) {
@@ -481,6 +618,13 @@ function act(R, body) {
 
   switch (body.type) {
     case 'activity': return; // только отметка «телефон активен», без рассылки
+    case 'react': {
+      if (!['meeting', 'vote', 'eject', 'end'].includes(R.phase)) return;
+      if (!REACTIONS.includes(body.e) || now - (p.lastReact || 0) < 700) return;
+      p.lastReact = now;
+      for (const r of R.tv) sendTo(r, { react: { id: p.id, name: p.name, color: p.color, e: body.e } });
+      return;
+    }
     case 'debug': // только для автотестов: SUB_DEBUG=1
       if (!process.env.SUB_DEBUG) throw new Error('Неизвестное действие');
       if (body.kind === 'quiet') R.nextEventAt = Infinity;
@@ -495,6 +639,8 @@ function act(R, body) {
       if (v.talk !== undefined) s.talk = Math.max(20, Math.min(300, Number(v.talk) || 90));
       if (v.reveal !== undefined) s.reveal = !!v.reveal;
       if (v.specials !== undefined) s.specials = !!v.specials;
+      if (v.intro !== undefined) s.intro = !!v.intro;
+      if (v.jokes !== undefined) s.jokes = !!v.jokes;
       break;
     }
     case 'start':
@@ -503,7 +649,7 @@ function act(R, body) {
       startGame(R); break;
     case 'lobby':
       if (!host) throw new Error('Нет прав');
-      R.phase = 'lobby'; R.event = null; R.lastEvent = null; R.winner = null; R.log = []; R.recap = null; R.flooded = {}; R.darkUntil = 0; R.watchNo = 0; R.progress = 0; R.hull = 100; R.voteResult = null; R.ejected = null; R.caller = null;
+      R.phase = 'lobby'; R.event = null; R.lastEvent = null; R.winner = null; R.log = []; R.recap = null; R.flooded = {}; R.darkUntil = 0; R.watchNo = 0; R.progress = 0; R.hull = 100; R.voteResult = null; R.ejected = null; R.caller = null; R.joke = null; R.jokeWinner = null;
       for (const x of R.players) { x.role = null; x.special = null; x.alive = true; x.tasks = []; }
       break;
     case 'task': {
@@ -575,6 +721,62 @@ function act(R, body) {
       else { ev.holders.delete(p.id); ev.hold = 0; }
       break;
     }
+    case 'engfix': {
+      const ev = R.event;
+      if (p.special !== 'engineer' || !p.alive) throw new Error('Нельзя');
+      if (p.engFixes < 1) throw new Error('Аварийный ремонт уже использован дважды');
+      if (R.phase !== 'watch' || !ev || !['alarm', 'order', 'reactor'].includes(ev.type)) throw new Error('Чинить нечего');
+      if (ev.endsAt - now > ENG_WINDOW * 1000) throw new Error(`Аварийный ремонт — только в последние ${ENG_WINDOW} секунд`);
+      p.engFixes--; p.stats.engFixes++;
+      ev.engFixed = true;
+      resolveEvent(R, true);
+      break;
+    }
+    case 'pet': {
+      const ev = R.event;
+      if (R.phase !== 'watch' || !ev || ev.type !== 'cat') throw new Error('Мурзик уже ушёл');
+      if (!p.alive) throw new Error('Вы за бортом');
+      ev.petter = p.name; p.stats.catPets++;
+      resolveEvent(R, true);
+      break;
+    }
+    case 'showDone': {
+      const ev = R.event;
+      if (R.phase !== 'watch' || !ev || ev.type !== 'show' || ev.confirmerId !== p.id) throw new Error('Нельзя');
+      resolveEvent(R, true);
+      break;
+    }
+    case 'here': {
+      const ev = R.event;
+      if (R.phase !== 'watch' || !ev || ev.type !== 'rollcall' || ev.targetId !== p.id) throw new Error('Поздно!');
+      resolveEvent(R, true);
+      break;
+    }
+    case 'balance': {
+      const ev = R.event;
+      if (R.phase !== 'watch' || !ev || ev.type !== 'pitch') throw new Error('Качка закончилась');
+      if (!p.alive) throw new Error('Вы за бортом');
+      if (ev.parts.some((x) => x.name === p.name)) return;
+      ev.parts.push({ name: p.name, real: true }); ev.real++;
+      if (ev.real >= ev.need) resolveEvent(R, true);
+      break;
+    }
+    case 'joke': {
+      const j = R.joke;
+      if (R.phase !== 'meeting' || !j || j.stage !== 'write') throw new Error('Приём баек закрыт');
+      const text = String(body.text || '').trim().slice(0, 70);
+      if (!text) throw new Error('Напишите что-нибудь');
+      j.answers[p.id] = text;
+      break;
+    }
+    case 'jokeVote': {
+      const j = R.joke;
+      if (!j || j.stage !== 'vote') throw new Error('Голосование за байки закрыто');
+      if (!j.order.includes(String(body.k))) throw new Error('Нет такой байки');
+      if (String(body.k) === String(p.id)) throw new Error('За свою байку нельзя');
+      j.votes[p.id] = String(body.k);
+      break;
+    }
     case 'silenceTouch': {
       const ev = R.event;
       if (R.phase !== 'watch' || !ev || ev.type !== 'silence' || !p.alive) return;
@@ -623,7 +825,8 @@ function act(R, body) {
     case 'vote': {
       if (R.phase !== 'vote' || !p || !p.alive) throw new Error('Сейчас нельзя голосовать');
       const t = body.target;
-      if (t !== 'skip') {
+      if (t === 'cat') p.vote = 'cat';
+      else if (t !== 'skip') {
         const tp = R.players.find((x) => x.id === Number(t));
         if (!tp || !tp.alive) throw new Error('Такого игрока нет');
         if (tp === p) throw new Error('За себя голосовать нельзя');
@@ -634,14 +837,15 @@ function act(R, body) {
     }
     case 'advance':
       if (!host) throw new Error('Нет прав');
-      if (R.phase === 'roles') startWatch(R);
+      if (R.phase === 'intro') toRoles(R);
+      else if (R.phase === 'roles') startWatch(R);
       else if (R.phase === 'meeting') startVote(R);
       else if (R.phase === 'vote') tally(R);
       else if (R.phase === 'eject') { if (!checkWin(R)) startWatch(R); }
       else throw new Error('Нечего пропускать');
       break;
     case 'kick': {
-      if (!isTv || (R.phase !== 'lobby' && R.phase !== 'end')) throw new Error('Удалять можно только до начала игры');
+      if (!isTv) throw new Error('Нет прав');
       const k = R.players.find((x) => x.id === Number(body.id)); if (k) removePlayer(R, k); break;
     }
     case 'leave':

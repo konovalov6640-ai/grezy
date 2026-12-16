@@ -29,7 +29,7 @@ const IMG_EXT = /\.(jpe?g|png|webp|gif|svg|avif)$/i;
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
-  '.gif': 'image/gif', '.avif': 'image/avif', '.ico': 'image/x-icon', '.json': 'application/json',
+  '.gif': 'image/gif', '.avif': 'image/avif', '.ico': 'image/x-icon', '.json': 'application/json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
 };
 
 // ——— утилиты ———
@@ -215,12 +215,23 @@ function removePlayer(p) {
   const idx = G.players.indexOf(p);
   if (idx < 0) return;
   for (const r of p.streams) { sendTo(r, { kicked: true }); try { r.end(); } catch { /* */ } }
+  const wasSt = idx === G.st;
+  const inRound = ['tell', 'pick', 'vote'].includes(G.phase);
   G.players.splice(idx, 1);
-  if (G.phase !== 'lobby' && G.phase !== 'end') {
-    if (idx < G.st) G.st--;
-    else if (idx === G.st) G.st = (G.st - 1 + G.players.length) % Math.max(1, G.players.length);
+  if (G.phase === 'lobby' || G.phase === 'end') { if (G.st >= G.players.length) G.st = 0; return; }
+  if (G.players.length < 3) { endGame(); return; }
+  if (inRound && wasSt) {
+    // ведущий ушёл — раунд отменяется, ведущим становится следующий по кругу
+    G.st = idx % G.players.length;
+    for (const pl of G.players) deal(pl);
+    newRound();
+    return;
   }
+  if (idx < G.st) G.st--;
+  else if (wasSt) G.st = (G.st - 1 + G.players.length) % G.players.length; // в «reveal»: следующий раунд перейдёт к нужному игроку
   if (G.st >= G.players.length) G.st = 0;
+  if (G.phase === 'pick') { delete G.subs[p.id]; checkPick(); }
+  else if (G.phase === 'vote') { delete G.votes[p.id]; checkVote(); }
 }
 
 function join(name) {
@@ -292,7 +303,6 @@ function act(body) {
       break;
     case 'kick': {
       if (!isTv) throw new Error('Нет прав');
-      if (!['lobby', 'reveal', 'end'].includes(G.phase)) throw new Error('Удалять игроков можно в лобби или после раунда');
       const k = byId(Number(body.id)); if (k) removePlayer(k); break;
     }
     case 'leave':

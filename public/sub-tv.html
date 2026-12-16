@@ -57,6 +57,36 @@
   .recap td:first-child, .recap th:first-child { text-align: left; }
   .timeline { max-height: 22vh; overflow: auto; text-align: left; font-size: .85em; line-height: 1.4; columns: 2; column-gap: 2em; }
   .timeline div { break-inside: avoid; margin-bottom: .2em; }
+  .intro { gap: 3vh; }
+  .intro .logo2 { font: 900 6em var(--mono); letter-spacing: .3em; color: var(--cyan); text-shadow: 0 0 40px rgba(79,227,255,.6); animation: breathe 4s ease-in-out infinite; }
+  .intro .depth { font: 800 2.4em var(--mono); color: var(--amber); }
+  .intro .ibar { width: 50vw; height: 6px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; } .intro .ibar i { display: block; height: 100%; background: var(--cyan); width: 0; }
+  .wave { position: absolute; left: -10%; right: -10%; height: 40vh; bottom: -20vh; background: radial-gradient(ellipse at 50% 0%, rgba(79,227,255,.18), transparent 60%); animation: sway 7s ease-in-out infinite; pointer-events: none; }
+  @keyframes breathe { 50% { opacity: .65; letter-spacing: .36em; } }
+  @keyframes sway { 50% { transform: translateY(-3vh) scaleX(1.05); } }
+  #subSvg.rock .bob { animation: rock 1.6s ease-in-out infinite; }
+  @keyframes rock { 0%,100% { transform: rotate(-3deg) translateY(4px) } 50% { transform: rotate(3deg) translateY(-4px) } }
+  #event.cat { background: rgba(40,28,6,.95); border-color: var(--amber); }
+  #event.show { background: rgba(30,10,40,.95); border-color: #f15bb5; box-shadow: 0 0 60px rgba(241,91,181,.4); }
+  #event.rollcall { background: rgba(6,30,40,.95); border-color: var(--cyan); }
+  #event.pitch { background: rgba(4,24,48,.95); border-color: #4da3ff; }
+  #event .emo { font-size: 4.5em; line-height: 1; animation: breathe 2s ease-in-out infinite; }
+  #event .order2 { font-size: 2em; font-weight: 900; color: #ffd1ec; margin: .3em 0; }
+  #reacts { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+  .fl { position: absolute; font-size: 3.2em; animation: floatup 2.6s ease-out forwards; text-align: center; }
+  .fl small { display: block; font-size: .28em; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000; }
+  @keyframes floatup { from { transform: translateY(0) scale(.6); opacity: 0 } 15% { opacity: 1; transform: translateY(-4vh) scale(1.1) } to { transform: translateY(-34vh) scale(1); opacity: 0 } }
+  .joke { background: rgba(241,91,181,.08); border: 1px solid rgba(241,91,181,.35); border-radius: 18px; padding: 1em 1.4em; max-width: 80%; }
+  .joke .q { font-size: 1.6em; font-weight: 900; color: #ffd1ec; }
+  .joke ol { text-align: left; margin: .6em 0 0; padding-left: 1.6em; font-size: 1.2em; line-height: 1.5; columns: 2; column-gap: 3em; }
+  .titles { display: flex; flex-wrap: wrap; gap: .6em; justify-content: center; max-width: 90%; }
+  .titles .chip { font-size: 1em; padding: .45em .9em; }
+  #pmodal { position: fixed; inset: 0; z-index: 60; background: rgba(2,10,18,.9); display: none; align-items: center; justify-content: center; }
+  #pmodal.on { display: flex; }
+  #pmodal .box { background: #08202d; border: 1px solid var(--line); border-radius: 20px; padding: 1.4em 1.8em; min-width: 40vw; max-height: 80vh; overflow: auto; }
+  #pmodal .row2 { display: flex; align-items: center; gap: .8em; padding: .5em 0; border-bottom: 1px solid var(--line); }
+  #pmodal .row2 .grow { flex: 1; }
+  #pmodal .row2 button { padding: .4em .9em; background: var(--red); color: #fff; }
   .badge { display: inline-block; padding: .1em .5em; border-radius: 6px; font-size: .8em; font-weight: 800; margin-left: .3em; }
   .bubble { fill: rgba(180,240,255,.35); animation: rise linear infinite; }
   @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(6px) } }
@@ -160,6 +190,7 @@
     <span class="clock" id="clock"></span><span class="grow"></span>
     <span class="tag" id="roomTag"></span>
     <button class="ghost" id="advBtn" title="Перейти к следующему этапу">Дальше ⏭</button>
+    <button class="ghost" id="plBtn" title="Игроки: убрать отключившихся">👥 Игроки</button>
     <button class="ghost" id="stopBtn" title="Завершить партию и вернуться в лобби">⏹ Завершить</button>
     <button class="ghost" id="sndBtn">🔊</button>
     <button class="ghost" id="fsBtn">⛶</button>
@@ -190,6 +221,9 @@
   <div id="result"></div>
   <div id="screen"></div>
 </div>
+<div id="reacts"></div>
+<div id="pmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">👥 Игроки</b><span class="grow"></span><button class="ghost" id="pmClose">✕</button></div><p class="muted">Если кто-то ушёл или потерял связь — уберите его, чтобы игра его не ждала.</p><div id="pmList"></div></div></div>
+<audio id="introAudio" src="/audio/intro.mp3" preload="auto"></audio>
 <div id="offline">Нет связи с сервером… переподключаюсь</div>
 <script>
 'use strict';
@@ -210,8 +244,15 @@ async function act(type, extra = {}) {
 }
 $('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 $('#advBtn').onclick = () => act('advance');
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+$('#pmClose').onclick = () => $('#pmodal').classList.remove('on');
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="row2"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span class="muted">${p.online ? 'в сети' : '<span style="color:var(--red)">нет связи</span>'}${p.alive ? '' : ' · за бортом'}</span><span class="grow"></span><button data-rm="${p.id}">Убрать</button></div>`).join('') || '<p class="muted">Никого нет</p>';
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = P(Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name} из игры? Вернуться в эту партию он(а) не сможет.`)) act('kick', { id: pl.id }); }));
+}
 $('#stopBtn').onclick = () => { if (confirm('Завершить текущую партию? Все вернутся в лобби, игроки останутся подключены.')) act('lobby'); };
-$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; unlockAudio(); };
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; unlockAudio(); $('#introAudio').muted = !sound; };
 
 // ——— звук ———
 let AC = null;
@@ -238,8 +279,10 @@ function connect() {
   es = new EventSource('/sub/events?tv=1&room=' + encodeURIComponent(roomCode));
   es.onopen = () => { $('#offline').style.display = 'none'; };
   es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.react) return showReact(d.react);
     const prev = S;
-    S = JSON.parse(e.data);
+    S = d;
     off = S.now - Date.now();
     if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('sub_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/sub/tv?room=' + roomCode); }
     sounds(prev, S);
@@ -258,19 +301,45 @@ function say(text) {
   try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = 1.02; u.pitch = .85; speechSynthesis.speak(u); } catch (e) {}
 }
 setInterval(() => { if (S && S.phase === 'watch' && !S.event) beep(1250, 1.6, 'sine', .035); }, 14000);
+function showReact(r) {
+  const el = document.createElement('div'); el.className = 'fl';
+  const card = document.querySelector(`[data-pid="${r.id}"]`);
+  let x = 10 + Math.random() * 80, y = 70 + Math.random() * 15;
+  if (card) { const b = card.getBoundingClientRect(); x = (b.left + b.width / 2) / innerWidth * 100 + (Math.random() * 4 - 2); y = b.top / innerHeight * 100; }
+  el.style.left = `calc(${x}vw - .6em)`; el.style.top = y + 'vh';
+  el.innerHTML = `${r.e}<small>${esc(r.name)}</small>`;
+  $('#reacts').appendChild(el); setTimeout(() => el.remove(), 2700);
+}
+const introA = $('#introAudio');
+function introSound(a, b) {
+  if (b.phase === 'intro' && (!a || a.phase !== 'intro')) { try { introA.currentTime = Math.max(0, (Date.now() + off) - (b.endsAt - 38000)) / 1000; introA.muted = !sound; introA.play().catch(() => {}); } catch (e) {} }
+  if (b.phase !== 'intro' && !introA.paused) introA.pause();
+}
 function sounds(a, b) {
+  introSound(a, b);
   if (!a) return;
   if (b.event && (!a.event || a.event.id !== b.event.id)) {
     const ev = b.event;
-    setTimeout(() => say({ alarm: `Тревога! ${ev.title}. ${ev.comp}.`, order: `Внимание! Срочный приказ: ${ev.title}.`, reactor: 'Тревога! Реактор нестабилен. Нужны двое.', silence: 'Режим тишины. Не трогайте телефоны.' }[ev.type]), 1600);
+    const delay = { cat: 300, rollcall: 0, show: 700 }[ev.type] ?? 1600;
+    setTimeout(() => say({ alarm: `Тревога! ${ev.title}. ${ev.comp}.`, order: `Внимание! Срочный приказ: ${ev.title}.`, reactor: 'Тревога! Реактор нестабилен. Нужны двое.', silence: 'Режим тишины. Не трогайте телефоны.',
+      cat: 'Внимание! Корабельный кот уснул на пульте управления!', show: `Приказ штаба! ${ev.title}`, rollcall: ev.title, pitch: 'Сильная качка! Держите равновесие!' }[ev.type]), delay);
   }
   if (b.darkUntil > b.now && !(a.darkUntil > a.now)) { beep(140, .6, 'sawtooth', .12); say('Отказ освещения.'); }
   if (b.phase === 'meeting' && a.phase !== 'meeting') setTimeout(() => say(b.caller ? `Экстренное собрание. Созвал ${b.caller}.` : 'Вахта окончена. Всем в кают-компанию.'), 900);
   if (b.phase === 'vote' && a.phase !== 'vote') say('Голосование.');
-  if (b.phase === 'eject' && a.phase !== 'eject') setTimeout(() => say(b.ejected ? (b.ejected.role === null ? `${b.ejected.name} за бортом.` : b.ejected.role === 'spy' ? `${b.ejected.name} был шпионом.` : `${b.ejected.name} не был шпионом.`) : (b.voteResult && b.voteResult.veto ? 'Капитан наложил вето.' : 'Никого не выбросили.')), b.ejected ? 4300 : 300);
+  if (b.phase === 'eject' && a.phase !== 'eject') setTimeout(() => say(b.ejected ? b.ejected.quip : (b.voteResult && b.voteResult.veto ? 'Капитан наложил вето.' : 'Никого не выбросили.')), b.ejected ? 4300 : 300);
+  if (b.joke && b.joke.stage === 'write' && (!a.joke || a.phase !== 'meeting')) setTimeout(() => say('Байки кают-компании! ' + b.joke.prompt), 3500);
   if (b.phase === 'end' && a.phase !== 'end') setTimeout(() => say(b.winner && b.winner.side === 'crew' ? 'Победа экипажа!' : 'Победа шпионов!'), 600);
   if (b.log.length && a.log.length && b.log[b.log.length - 1].kind === 'hint' && b.log[b.log.length - 1].t !== a.log[a.log.length - 1].t) { beep(900, .2, 'sine', .1); beep(1200, .3, 'sine', .1, .2); }
-  if (b.event && (!a.event || a.event.id !== b.event.id)) (b.event.type === 'alarm' || b.event.type === 'reactor' ? sfx.alarm : sfx.order)();
+  if (b.event && (!a.event || a.event.id !== b.event.id)) {
+    const t = b.event.type;
+    if (t === 'alarm' || t === 'reactor') sfx.alarm();
+    else if (t === 'cat') { beep(700, .25, 'triangle', .12); beep(950, .35, 'triangle', .12, .2); beep(600, .5, 'triangle', .1, .5); }
+    else if (t === 'rollcall') { beep(1500, .15, 'sine', .15); beep(2200, .5, 'sine', .15, .15); }
+    else if (t === 'show') { beep(523, .15, 'square', .08); beep(659, .15, 'square', .08, .15); beep(784, .4, 'square', .08, .3); }
+    else sfx.order();
+  }
+  if (b.lastEvent && b.lastEvent.engFixed && (!a.lastEvent || a.lastEvent.at !== b.lastEvent.at)) setTimeout(() => say('Аварийная бригада справилась.'), 500);
   if (b.lastEvent && (!a.lastEvent || a.lastEvent.at !== b.lastEvent.at)) (b.lastEvent.ok ? sfx.ok : sfx.bad)();
   if (b.phase === 'watch' && a.phase !== 'watch') sfx.ping();
   if (b.phase === 'meeting' && a.phase !== 'meeting') { beep(440, .3, 'square', .1); beep(440, .3, 'square', .1, .4); }
@@ -328,7 +397,9 @@ function renderDash() {
   $('#log').innerHTML = [...S.log].reverse().map((l) => `<div class="${l.kind}">${esc(l.text)}</div>`).join('') || '<div class="muted">Пока тихо.</div>';
   $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
   $('#hdr').textContent = S.phase === 'lobby' ? 'подключение экипажа' : S.watchNo ? `вахта ${S.watchNo}` : '';
-  $('#advBtn').style.display = ['roles', 'meeting', 'vote', 'eject'].includes(S.phase) ? '' : 'none';
+  $('#advBtn').style.display = ['intro', 'roles', 'meeting', 'vote', 'eject'].includes(S.phase) ? '' : 'none';
+  $('#advBtn').textContent = S.phase === 'intro' ? 'Пропустить ⏭' : 'Дальше ⏭';
+  $('#plBtn').style.display = S.phase === 'lobby' ? 'none' : '';
   $('#stopBtn').style.display = S.phase === 'lobby' ? 'none' : '';
   markComps();
 }
@@ -354,6 +425,15 @@ function renderEvent() {
         <div class="timer" id="evTimer">${left(ev.endsAt)}</div>
         <div class="holdbar">${Array.from({ length: ev.holdNeed }, (_, i) => `<i class="${i < ev.hold ? 'on' : ''}"></i>`).join('')}</div>
         <div class="names">Держат сейчас: ${chips(ev.holders, 'никто')}</div>`;
+    } else if (ev.type === 'cat') {
+      html = `<div class="emo">🐈💤</div><div class="t">Мурзик уснул на пульте!</div><div class="c" style="color:#ffe2b0">Первый, кто погладит его на телефоне, получит бонус. Иначе он нажмёт хвостом не ту кнопку.</div><div class="timer" id="evTimer">${left(ev.endsAt)}</div>`;
+    } else if (ev.type === 'show') {
+      html = `<div class="t">🎭 Приказ штаба</div><div class="order2">${esc(ev.title)}</div><div class="c" style="color:#ffd1ec">Выполняйте! Подтверждает: <b>${esc(ev.confirmer)}</b> — на своём телефоне.</div><div class="timer" id="evTimer">${left(ev.endsAt)}</div>`;
+    } else if (ev.type === 'rollcall') {
+      html = `<div class="emo">📣</div><div class="t">${esc(ev.title)}</div><div class="c" style="color:#bff4ff">У вас три секунды — жмите «Я!» на телефоне.</div><div class="timer" id="evTimer" style="font-size:3.4em">${left(ev.endsAt)}</div>`;
+    } else if (ev.type === 'pitch') {
+      html = `<div class="t">🌊 Сильная качка!</div><div class="c" style="color:#cfe6ff">Наклоняйте телефон и удерживайте шарик в центре. Нужно ${ev.need} человек.</div><div class="timer" id="evTimer">${left(ev.endsAt)}</div>
+        <div class="need">${Array.from({ length: ev.need }, (_, i) => `<i class="${i < ev.real ? 'on' : ''}"></i>`).join('')}</div><div class="names">${chips(ev.names, 'Держимся…')}</div>`;
     } else if (ev.type === 'silence') {
       html = `<div class="t">🤫 Режим тишины</div><div class="c" style="color:#dccbff">Рядом вражеская субмарина. Никто не трогает телефон, пока идёт отсчёт!</div>
         <div class="timer" id="evTimer" style="font-size:3em">${left(ev.endsAt)}</div>
@@ -361,15 +441,13 @@ function renderEvent() {
     }
     box.innerHTML = html;
   }
+  $('#subSvg').classList.toggle('rock', !!ev && ev.type === 'pitch');
   const r = $('#result'), le = S.lastEvent;
   if (le && S.phase === 'watch' && !ev && le.at !== resultShownAt) {
     resultShownAt = le.at;
     r.className = 'on ' + (le.ok ? 'ok' : 'bad');
-    let t = (le.ok ? '✓ ' : '✗ ') + le.title;
-    if (le.type === 'silence') t += le.ok ? ' — враг прошёл мимо!' : ` — нарушили: ${le.violators.join(', ')}`;
-    else if (le.type === 'reactor') t += le.ok ? ' — реактор стабилен!' : ' — не удержали, корпус повреждён';
-    else t += le.ok ? ' — справились!' : ` — провал (засчитано ${le.real} из ${le.need})`;
-    r.textContent = t + (le.suspicious ? ' · кто-то только делал вид!' : '');
+    const last = [...S.log].reverse().find((l) => l.kind === 'ok' || l.kind === 'bad' || /^(🐈|🎭|🫡|😴|🛠)/.test(l.text));
+    r.textContent = last ? last.text : le.title;
     clearTimeout(r._t); r._t = setTimeout(() => (r.className = ''), 7000);
   }
   if (S.phase !== 'watch' || ev) r.className = '';
@@ -380,7 +458,7 @@ function pcards(opts = {}) {
   return `<div class="pgrid">${S.players.map((p) => {
     const votes = opts.showVotes && vr && vr.counts[p.id] ? vr.counts[p.id] : [];
     const out = S.ejected && S.ejected.id === p.id && opts.showVotes;
-    return `<div class="pcard ${p.alive || out ? '' : 'dead'} ${opts.voting && p.voted ? 'voted' : ''} ${out ? 'out' : ''}">
+    return `<div data-pid="${p.id}" class="pcard ${p.alive || out ? '' : 'dead'} ${opts.voting && p.voted ? 'voted' : ''} ${out ? 'out' : ''}">
       <div class="av" style="background:${p.color}">${esc(p.name.slice(0, 1).toUpperCase())}</div><div>${esc(p.name)}</div>
       ${p.role ? `<div class="${p.role === 'spy' ? 'spy' : 'crewc'}" style="font-size:.85em;font-weight:800">${p.role === 'spy' ? 'ШПИОН' : 'экипаж'}</div>` : ''}
       ${opts.showVotes ? `<div class="votes">${votes.map((v) => `<span class="dot" style="background:${P(v)?.color}"></span>`).join('')}</div>` : ''}</div>`;
@@ -388,7 +466,8 @@ function pcards(opts = {}) {
 }
 
 function renderScreen() {
-  const key = JSON.stringify([S.phase, S.players, S.settings, S.info && S.info.urls, S.voteResult, S.ejected, S.winner, S.caller, S.room]);
+  const key = JSON.stringify([S.phase, S.players, S.settings, S.info && S.info.urls, S.voteResult, S.ejected, S.winner, S.caller, S.room, S.joke, S.jokeWinner]);
+  renderPm();
   if (key === lastScreenKey) return;
   lastScreenKey = key;
   const el = $('#screen');
@@ -413,6 +492,8 @@ function renderScreen() {
           <span>Обсуждение</span>${seg('talk', [45, 90, 150], ['0:45', '1:30', '2:30'])}
           <span>Раскрывать роль выброшенного</span>${seg('reveal', [true, false], ['да', 'нет'])}
           <span>Особые роли (акустик, инженер, капитан)</span>${seg('specials', [true, false], ['да', 'нет'])}
+          <span>Приветствие командира</span>${seg('intro', [true, false], ['да', 'нет'])}
+          <span>Байки кают-компании на собраниях</span>${seg('jokes', [true, false], ['да', 'нет'])}
         </div>
         <button id="startBtn" ${n < 4 ? 'disabled' : ''}>Отдать швартовы${n < 4 ? ` (ещё ${4 - n})` : ''}</button>
         <p class="rules"><b>Экипаж</b> выполняет задания на телефонах — миссия растёт. Некоторые задания требуют кодов с этого экрана. <b>Шпионы</b> видят те же задания, но их работа не засчитывается; у них есть тайные диверсии и секретная цель. У части экипажа — <b>особые роли</b>. Время от времени случаются <b>аварии и срочные приказы</b> — нужно несколько человек, и шпион может лишь сделать вид, что чинит. После каждой вахты — <b>собрание</b> и голосование: выбранного выпускают через торпедный аппарат. Экипаж побеждает, если выполнит миссию или выбросит всех шпионов; шпионы — если корпус разрушен или их стало не меньше, чем экипажа.</p>
@@ -421,6 +502,12 @@ function renderScreen() {
     el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { let v = b.dataset.val; v = v === 'true' ? true : v === 'false' ? false : Number(v); act('settings', { value: { [b.dataset.set]: v } }); }));
     el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
     $('#startBtn').onclick = () => act('start');
+    return;
+  }
+  if (S.phase === 'intro') {
+    el.innerHTML = `<div class="overlay dim intro"><div class="wave"></div><div class="muted" style="font-size:1.3em;letter-spacing:.3em">ОБРАЩЕНИЕ КОМАНДИРА</div><div class="logo2">ГЛУБИНА</div>
+      <div class="depth">глубина: <span id="depthM">0</span> м</div><div class="ibar"><i id="introBar"></i></div>
+      <div class="muted">Включите звук · «Пропустить ⏭» — справа вверху</div></div>`;
     return;
   }
   if (S.phase === 'roles') {
@@ -434,21 +521,23 @@ function renderScreen() {
       <div style="font-size:1.2em" class="muted">Обсудите, кто ведёт себя подозрительно. Голосование через <span class="clock" data-live></span></div>
       ${pcards()}
       <div class="panel" style="max-width:70%;text-align:left"><h3>Что было на вахте</h3>${[...S.log].slice(-6).map((l) => `<div style="margin-bottom:.25em;color:${l.kind === 'bad' ? '#ff9aa4' : l.kind === 'ok' ? '#8ff5c4' : l.kind === 'hint' ? '#9fe3ff' : 'inherit'}">${esc(l.text)}</div>`).join('')}</div>
+      ${jokeHtml()}
       <button id="voteNow">К голосованию</button>`);
     $('#voteNow').onclick = () => act('advance');
     return;
   }
   if (S.phase === 'vote') {
-    sc(`<div class="big">🗳 Голосование</div><div style="font-size:1.2em" class="muted">Голосуйте на телефонах. Осталось <span class="clock" data-live></span></div>${pcards({ voting: true })}`);
+    sc(`<div class="big">🗳 Голосование</div><div style="font-size:1.2em" class="muted">Голосуйте на телефонах. Осталось <span class="clock" data-live></span></div>${S.joke && S.joke.winner ? `<div class="joke"><div class="muted">🎤 Лучшая байка: ${esc(S.joke.winner.name)}</div><div class="q" style="font-size:1.2em">«${esc(S.joke.winner.text)}»</div>${S.jokeWinner ? `<div class="muted">Голос ${esc(S.jokeWinner)} сейчас весит 1,5</div>` : ''}</div>` : ''}${pcards({ voting: true })}`);
     return;
   }
   if (S.phase === 'eject') {
     const ej = S.ejected;
     const vr = S.voteResult || { skip: [], none: [] };
-    const skipLine = `<div class="muted">Пропустили: ${vr.skip.length + vr.none.length}</div>`;
+    const catN = vr.counts && vr.counts.cat ? vr.counts.cat.length : 0;
+    const skipLine = `<div class="muted">Пропустили: ${vr.skip.length + vr.none.length}${catN ? ` · 🐈 за кота: ${catN}` : ''}</div>`;
     if (!ej) { sc(`${vr.veto ? '<div class="veto">⚖ Капитан наложил вето</div>' : ''}<div class="big">${vr.tie ? 'Голоса разделились' : 'Никого не выбросили'}</div>${pcards({ showVotes: true })}${skipLine}`); return; }
-    const verdict = ej.role === null ? `${esc(ej.name)} в океане. Кем он(а) был(а) — тайна.` : ej.role === 'spy' ? `<span class="spy">${esc(ej.name)} был(а) шпионом!</span>` : `<span class="crewc">${esc(ej.name)} не был(а) шпионом…</span>`;
-    sc(`<div class="ocean"><div class="tube"></div><div class="trail"></div><div class="torp"><div class="fin"></div><div class="body" style="background:${ej.color}">${esc(ej.name)}</div></div></div>
+    const verdict = `<span class="${ej.cat ? '' : ej.role === 'spy' ? 'spy' : ej.role === 'crew' ? 'crewc' : ''}" style="font-size:.85em">${esc(ej.quip)}</span>`;
+    sc(`<div class="ocean"><div class="tube"></div><div class="trail"></div><div class="torp"><div class="fin"></div><div class="body" style="background:${ej.color}">${ej.cat ? '🐈 ' : ''}${esc(ej.name)}</div></div></div>
       <div class="verdict">${verdict}</div>
       ${S.spiesLeft !== null ? `<div class="muted" style="font-size:1.2em">Шпионов осталось: ${S.spiesLeft}</div>` : ''}
       ${pcards({ showVotes: true })}${skipLine}`);
@@ -463,12 +552,21 @@ function renderScreen() {
     const obj = rc.obj ? `<div class="muted">Тайная цель шпионов: «${esc(rc.obj.text.replace(/ \(.*\)$/, ''))}» — ${rc.obj.done ? '<b class="spy">выполнена</b>' : `не выполнена (${rc.obj.count}/${rc.obj.need})`}</div>` : '';
     sc(`<div class="big ${w.side === 'crew' ? 'crewc' : 'spy'}">${w.side === 'crew' ? '🏆 Победа экипажа!' : '🕶 Победа шпионов!'}</div>
       <div style="font-size:1.2em">${esc(w.reason)}</div>${obj}
-      <table class="recap"><tr><th>Игрок</th><th>Роль</th><th></th><th>Заданий</th><th>Ремонтов</th><th>Делал вид</th><th>Диверсий</th><th>Шумел</th><th>Голоса в шпиона</th></tr>${rows}</table>
+      ${rc.titles && rc.titles.length ? `<div class="titles">${rc.titles.map((t) => `<span class="chip" title="${esc(t.why)}">${t.emoji} <b>${esc(t.title)}</b>: ${esc(t.name)}</span>`).join('')}</div>` : ''}
+      <table class="recap" data-pid-anchor><tr><th>Игрок</th><th>Роль</th><th></th><th>Заданий</th><th>Ремонтов</th><th>Делал вид</th><th>Диверсий</th><th>Шумел</th><th>Голоса в шпиона</th></tr>${rows}</table>
       <div class="panel" style="width:85%"><h3>Хроника похода</h3><div class="timeline">${S.log.map((l) => `<div style="color:${l.kind === 'bad' ? '#ff9aa4' : l.kind === 'ok' ? '#8ff5c4' : l.kind === 'hint' ? '#9fe3ff' : 'inherit'}">${l.w ? `<span class="muted">в${l.w}</span> ` : ''}${esc(l.text)}</div>`).join('')}</div></div>
       <div style="display:flex;gap:1em"><button id="again">Новый поход</button><button class="ghost" id="toLobby">Сменить настройки</button></div>`);
     $('#again').onclick = () => act('start');
     $('#toLobby').onclick = () => act('lobby');
   }
+}
+
+function jokeHtml() {
+  const j = S.joke; if (!j) return '';
+  if (j.stage === 'write') return `<div class="joke"><div class="muted">🎤 Байки кают-компании</div><div class="q">${esc(j.prompt)}</div><div class="muted" style="margin-top:.4em">Пишите ответ на телефоне · прислали ${j.count} из ${j.total} · <span data-joke></span></div></div>`;
+  if (j.stage === 'vote') return `<div class="joke"><div class="muted">🎤 ${esc(j.prompt)} — голосуйте за самую смешную на телефоне</div><ol>${j.list.map((x) => `<li>${esc(x.text)}</li>`).join('')}</ol></div>`;
+  if (j.winner) return `<div class="joke"><div class="muted">🎤 Лучшая байка</div><div class="q">«${esc(j.winner.text)}» — ${esc(j.winner.name)}</div></div>`;
+  return '';
 }
 
 function render() {
@@ -482,6 +580,8 @@ function tickUI() {
   if (S.phase === 'watch') { const l = left(S.endsAt); c.textContent = fmt(l); c.classList.toggle('low', l <= 15); }
   else { c.textContent = ''; c.classList.remove('low'); }
   document.querySelectorAll('[data-live]').forEach((x) => (x.textContent = fmt(left(S.endsAt))));
+  document.querySelectorAll('[data-joke]').forEach((x) => (x.textContent = S.joke ? 'ещё ' + left(S.joke.until) + ' с' : ''));
+  if (S.phase === 'intro' && $('#depthM')) { const total = 38, el = total - Math.max(0, (S.endsAt - now()) / 1000); $('#depthM').textContent = Math.round(Math.min(1, el / total) * 240); $('#introBar').style.width = Math.min(100, el / total * 100) + '%'; }
   const et = $('#evTimer'); if (et && S.event) et.textContent = left(S.event.endsAt);
   $('#dimmer').classList.toggle('on', S.phase === 'watch' && S.darkUntil > now());
   if (S.codes && S.phase === 'watch') {

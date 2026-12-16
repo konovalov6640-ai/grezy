@@ -106,6 +106,18 @@
   .eng { font-size: .9em; } .eng .y { color: var(--green); } .eng .n { color: var(--red); font-weight: 800; }
   select { font: inherit; font-size: 1em; padding: .7em; border-radius: 12px; background: #0d2b3a; color: var(--text); border: 1px solid var(--line); width: 100%; }
   .pc { font: 900 3em var(--mono); color: var(--amber); letter-spacing: .15em; }
+  .reacts { display: flex; justify-content: space-between; gap: 4px; margin: .4em 0 .8em; }
+  .reacts button { flex: 1; font-size: 1.5em; padding: .35em 0; background: var(--panel); border: 1px solid var(--line); }
+  .reacts button:active { transform: scale(1.2); }
+  .bigbtn { width: min(80vw, 300px); aspect-ratio: 1; border-radius: 50%; font-size: 2.4em; font-weight: 900; }
+  #ev.cat { background: rgba(40,28,6,.97); } #ev.show { background: rgba(30,10,40,.97); } #ev.rollcall { background: rgba(6,30,40,.98); } #ev.pitch { background: rgba(4,24,48,.97); }
+  .arena { width: min(80vw, 300px); aspect-ratio: 1; border-radius: 50%; position: relative; background: radial-gradient(circle, #0d3350, #041826); border: 2px solid #4da3ff; touch-action: none; }
+  .arena .zone { position: absolute; inset: 33%; border-radius: 50%; border: 3px dashed var(--green); }
+  .arena .ball { position: absolute; width: 16%; height: 16%; left: 42%; top: 42%; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--amber)); box-shadow: 0 0 14px var(--amber); }
+  .pbar { width: min(80vw, 300px); height: 12px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; } .pbar i { display: block; height: 100%; width: 0; background: var(--green); }
+  textarea { width: 100%; font: inherit; font-size: 1.1em; padding: .8em 1em; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--text); outline: none; resize: none; user-select: text; -webkit-user-select: text; }
+  .jk { display: block; width: 100%; text-align: left; margin: .4em 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  .jk.on { border-color: #f15bb5; box-shadow: 0 0 0 2px #f15bb5 inset; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%); background: #0d2b3a; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
 </style>
 </head>
@@ -127,6 +139,7 @@ let room = urlRoom || localStorage.getItem('sub_room') || '';
 const KEY = () => 'sub_token_' + room;
 let token = room ? localStorage.getItem(KEY()) : null;
 if (urlRoom) { localStorage.setItem('sub_room', urlRoom); history.replaceState(null, '', '/sub'); }
+let jokeDraft = '';
 let S = null, es = null, off = 0, lastKey = '', lastPhase = '', curTask = null, evShownFor = null, evDismissed = null, voteSel = null;
 const now = () => Date.now() + off;
 const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
@@ -223,18 +236,27 @@ function render() {
   $('#top').style.display = 'flex';
   $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
   rb.style.display = me.role ? '' : 'none';
-  const key = JSON.stringify([S.phase, me, S.players, S.event && [S.event.id, S.event.real, S.event.names, S.event.violators], S.progress, S.hull, S.voteResult, S.ejected, S.winner, voteSel, S.mates, S.flooded, S.lastEvent, S.obj]);
+  const key = JSON.stringify([S.phase, me, S.players, S.event && [S.event.id, S.event.real, S.event.names, S.event.violators], S.progress, S.hull, S.voteResult, S.ejected, S.winner, voteSel, S.mates, S.flooded, S.lastEvent, S.obj, S.joke]);
   tick(); evStatus();
   if (key === lastKey) return;
+  const ae = document.activeElement;
+  if (ae && ae.id === 'jokeInput' && S.phase === 'meeting' && S.joke && S.joke.stage === 'write') return; // не мешаем печатать
+  jokeDraft = $('#jokeInput') ? $('#jokeInput').value : jokeDraft;
   lastKey = key;
   const app = $('#app');
   setBottom('');
 
+  if (S.phase === 'intro') {
+    app.innerHTML = `<div class="center" style="padding-top:12vh"><div class="big">🎧</div><h2>Слушайте командира</h2><p class="muted">Смотрите на главный экран. Роли раздадут сразу после приветствия.</p></div>`;
+    return;
+  }
   if (S.phase === 'lobby') {
     app.innerHTML = `<h2>Вы на борту ⚓</h2><p class="muted">Смотрите на главный экран. Капитан выберет число шпионов и отдаст швартовы.</p>
       <div class="chips">${S.players.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
       <p class="muted" style="font-size:.9em">Совет: включите звук и вибрацию — во время аварий телефон будет звать на помощь.</p>
+      ${needMotionPerm() ? '<button class="ghost" id="motionBtn" style="width:100%;margin-bottom:.6em">📱 Разрешить датчик наклона (для «Качки»)</button>' : ''}
       <button class="ghost" id="leave">Покинуть лодку</button>`;
+    const mb = $('#motionBtn'); if (mb) mb.onclick = askMotion;
     $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
     setBottom(`<button id="start" ${S.players.length < 4 ? 'disabled' : ''}>${S.players.length < 4 ? `Ждём экипаж (${S.players.length}/4)` : 'Отдать швартовы'}</button>`);
     $('#start').onclick = () => act('start');
@@ -257,7 +279,9 @@ function render() {
     const flooded = S.flooded || [];
     const fset = new Set(flooded.map((f) => f.comp));
     let html = '';
-    if (ev && needsMe(ev)) html += `<button class="alertbar ${ev.type === 'alarm' ? '' : 'order'}" id="evOpen">${{ alarm: '🚨 АВАРИЯ: ', order: '📡 ПРИКАЗ: ', reactor: '☢ РЕАКТОР: ', silence: '🤫 ' }[ev.type]}${esc(ev.title)} — нажмите!</button>`;
+    if (ev && needsMe(ev)) html += `<button class="alertbar ${ev.type === 'alarm' ? '' : 'order'}" id="evOpen">${{ alarm: '🚨 АВАРИЯ: ', order: '📡 ПРИКАЗ: ', reactor: '☢ РЕАКТОР: ', silence: '🤫 ', cat: '🐈 ', show: '🎭 ПОДТВЕРДИТЕ: ', rollcall: '📣 ', pitch: '🌊 ' }[ev.type]}${esc(ev.title)} — нажмите!</button>`;
+    else if (ev && ev.type === 'show') html += `<div class="card" style="border-color:#f15bb5">🎭 <b>Приказ штаба:</b> ${esc(ev.title)}<br><span class="muted">Выполняйте! Подтверждает ${esc(ev.confirmer)}.</span></div>`;
+    if (ev && canEngFix(ev)) html += `<div class="card" style="border-color:var(--amber)">🛠 Аварийный ремонт станет доступен в последние ${S.engWindow} секунд.${engFixHtml(ev)}</div>`;
     else if (ev && me.alive && (ev.type === 'alarm' || ev.type === 'order')) html += `<div class="card" style="border-color:var(--green)">✓ Вы участвуете. Засчитано ${ev.real} из ${ev.need}.</div>`;
     if (ghost) html += me.role === 'spy' ? `<div class="card">🌊 Вас выпустили через торпедный аппарат. Наблюдайте за игрой.</div>` : `<div class="card">🌊 Вы за бортом, но связь с лодкой есть: ваши задания всё ещё помогают экипажу.</div>`;
     if (ghost && !me.hintUsed) html += `<button class="ghost" id="hintBtn" style="width:100%;margin:.3em 0">🤿 Передать подсказку водолаза (один раз)</button>`;
@@ -280,31 +304,36 @@ function render() {
     app.querySelectorAll('[data-pump]').forEach((d) => (d.onclick = () => { if (!me.pumped.includes(d.dataset.pump)) openPump(d.dataset.pump); }));
     const eo = $('#evOpen'); if (eo) eo.onclick = () => { evDismissed = null; openEvent(); };
     const hb = $('#hintBtn'); if (hb) hb.onclick = () => { if (confirm('Передать подсказку? Это можно сделать один раз.')) act('hint'); };
+    bindEngFix(app);
     if (me.alive) {
       setBottom(`<button class="ghost" id="secBtn">🔒 Секретно</button><button class="red" id="meetBtn" ${me.meetings < 1 || ev ? 'disabled' : ''}>📢 Собрание${me.meetings ? '' : ' (нет)'}</button>`);
       $('#secBtn').onclick = openSecret;
       $('#meetBtn').onclick = () => { if (confirm('Созвать экстренное собрание? Это можно сделать один раз за игру.')) act('meeting'); };
     }
-    if (ev && needsMe(ev) && (ev.type === 'silence' || evDismissed !== ev.id) && !($('#mg').classList.contains('on') && ev.type !== 'silence')) openEvent();
+    const forced = ev && (ev.type === 'silence' || ev.type === 'rollcall');
+    if (ev && needsMe(ev) && (forced || evDismissed !== ev.id) && !($('#mg').classList.contains('on') && !forced)) openEvent();
     return;
   }
   if (S.phase === 'meeting') {
-    app.innerHTML = `<h2>📢 Собрание</h2><p>${S.caller ? `<b>${esc(S.caller)}</b> созвал(а) экстренное собрание.` : 'Вахта окончена.'} Обсудите, кто ведёт себя подозрительно — журнал вахты на главном экране.</p>
+    app.innerHTML = reactBar() + jokeBlock() + `<h2>📢 Собрание</h2><p>${S.caller ? `<b>${esc(S.caller)}</b> созвал(а) экстренное собрание.` : 'Вахта окончена.'} Обсудите, кто ведёт себя подозрительно — журнал вахты на главном экране.</p>
       <p class="muted">Голосование начнётся через <b data-live></b></p>${meters()}
       <div class="chips">${S.players.map((p) => `<span class="chip ${p.alive ? '' : 'dead'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
       ${!me.alive && !me.hintUsed ? '<button class="ghost" id="hintBtn" style="width:100%">🤿 Передать подсказку водолаза (один раз)</button>' : ''}`;
     const hb = $('#hintBtn'); if (hb) hb.onclick = () => { if (confirm('Передать подсказку? Это можно сделать один раз.')) act('hint'); };
     if (me.alive) { setBottom('<button class="ghost" id="secBtn">🔒 Секретно</button>'); $('#secBtn').onclick = openSecret; }
+    bindReacts(); bindJoke();
     return;
   }
   if (S.phase === 'vote') {
-    if (!me.alive) { app.innerHTML = `<h2>🗳 Голосование</h2><p class="muted">Вы за бортом и не голосуете. Смотрите на главный экран.</p>`; return; }
+    if (!me.alive) { app.innerHTML = `<h2>🗳 Голосование</h2><p class="muted">Вы за бортом и не голосуете. Смотрите на главный экран.</p>` + reactBar(); bindReacts(); return; }
     const mine = me.vote;
     const sel = voteSel ?? mine;
     app.innerHTML = `<h2>🗳 Кого выпустить в океан?</h2><p class="muted">Осталось <b data-live></b>. ${mine !== null ? 'Голос принят — можно передумать.' : ''}</p>
       ${S.players.filter((p) => p.alive && p.id !== me.id).map((p) => `<button class="vote ${sel === p.id ? 'on' : ''}" data-v="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${mine === p.id ? ' ✓' : ''}</button>`).join('')}
-      <button class="vote ${sel === 'skip' ? 'on' : ''}" data-v="skip">⏭ Пропустить${mine === 'skip' ? ' ✓' : ''}</button>`;
-    app.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { voteSel = b.dataset.v === 'skip' ? 'skip' : Number(b.dataset.v); lastKey = ''; render(); }));
+      <button class="vote ${sel === 'cat' ? 'on' : ''}" data-v="cat">🐈 Выбросить кота Мурзика${mine === 'cat' ? ' ✓' : ''}</button>
+      <button class="vote ${sel === 'skip' ? 'on' : ''}" data-v="skip">⏭ Пропустить${mine === 'skip' ? ' ✓' : ''}</button>` + reactBar();
+    app.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { const v = b.dataset.v; voteSel = v === 'skip' || v === 'cat' ? v : Number(v); lastKey = ''; render(); }));
+    bindReacts();
     setBottom(`<button class="ghost" id="secBtn" style="flex:0 0 auto">🔒</button><button id="voteBtn" ${voteSel === null || voteSel === mine ? 'disabled' : ''}>Проголосовать</button>`);
     $('#voteBtn').onclick = () => act('vote', { target: voteSel });
     $('#secBtn').onclick = openSecret;
@@ -312,9 +341,11 @@ function render() {
   }
   if (S.phase === 'eject') {
     const ej = S.ejected;
-    if (ej && ej.id === me.id) app.innerHTML = `<div class="center" style="padding-top:8vh"><div class="big">🚀🌊</div><h2>Вас выпустили через торпедный аппарат</h2><p class="muted">Вы больше не голосуете, но остаётесь в игре зрителем.</p></div>`;
-    else if (ej) app.innerHTML = `<div class="center" style="padding-top:8vh"><div class="big">🚀</div><h2>${esc(ej.name)} — за бортом</h2>${ej.role ? `<p class="${ej.role === 'spy' ? 'spy' : 'crewc'}" style="font-size:1.3em;font-weight:800">${ej.role === 'spy' ? 'Это был шпион!' : 'Это был не шпион…'}</p>` : '<p class="muted">Роль осталась тайной.</p>'}</div>`;
-    else app.innerHTML = `<div class="center" style="padding-top:8vh"><div class="big">🤷</div><h2>Никого не выбросили</h2></div>`;
+    if (ej && ej.cat) app.innerHTML = `<div class="center" style="padding-top:6vh"><div class="big">🐈🚀</div><h2>Мурзик за бортом</h2><p>${esc(ej.quip)}</p></div>`;
+    else if (ej && ej.id === me.id) app.innerHTML = `<div class="center" style="padding-top:6vh"><div class="big">🚀🌊</div><h2>Вас выпустили через торпедный аппарат</h2><p>${esc(ej.quip)}</p><p class="muted">Вы больше не голосуете, но остаётесь в игре: можно передать подсказку водолаза.</p></div>`;
+    else if (ej) app.innerHTML = `<div class="center" style="padding-top:6vh"><div class="big">🚀</div><h2>${esc(ej.name)} — за бортом</h2><p class="${ej.role === 'spy' ? 'spy' : ej.role === 'crew' ? 'crewc' : ''}" style="font-size:1.15em;font-weight:700">${esc(ej.quip)}</p></div>`;
+    else app.innerHTML = `<div class="center" style="padding-top:6vh"><div class="big">${S.voteResult && S.voteResult.veto ? '⚖' : '🤷'}</div><h2>${S.voteResult && S.voteResult.veto ? 'Капитан наложил вето' : 'Никого не выбросили'}</h2></div>`;
+    app.insertAdjacentHTML('beforeend', reactBar()); bindReacts();
     return;
   }
   if (S.phase === 'end') {
@@ -325,8 +356,11 @@ function render() {
       <div class="card"><b>Ваша статистика</b><br>${me.role === 'spy' ? `Диверсий: ${me.stats.sabs} · «сделал вид»: ${me.stats.fakes} · заданий для вида: ${me.stats.fakeTasks}` : `Заданий: ${me.stats.tasks} · ремонтов: ${me.stats.repairs} · откачек: ${me.stats.pumps}`} · голосов в шпиона: ${me.stats.votesForSpy}/${me.stats.votesCast}${me.stats.silenceBreaks ? ' · нарушений тишины: ' + me.stats.silenceBreaks : ''}
       ${S.recap && S.recap.mvp === me.id ? '<br><b class="crewc">🏅 Вы — MVP экипажа!</b>' : ''}${S.recap && S.recap.bestSpy === me.id ? '<br><b class="spy">🏅 Вы — лучший шпион!</b>' : ''}</div>
       <div class="card">${(S.recap ? S.recap.players : S.players).map((p) => `<div><span class="dot" style="background:${p.color}"></span> ${esc(p.name)} — <b class="${p.role === 'spy' ? 'spy' : 'crewc'}">${p.role === 'spy' ? 'шпион' : (p.special || 'экипаж')}</b></div>`).join('')}</div>
+      ${S.recap && S.recap.titles && S.recap.titles.length ? `<div class="card"><b>Звания похода</b><br>${S.recap.titles.map((t) => `${t.emoji} <b>${esc(t.title)}</b> — ${esc(t.name)}${t.id === me.id ? ' <b class="crewc">(это вы!)</b>' : ''}`).join('<br>')}</div>` : ''}
+      ${reactBar()}
       ${S.recap && S.recap.obj ? `<p class="muted center">Тайная цель шпионов: «${esc(S.recap.obj.text.replace(/ \(.*\)$/, ''))}» — ${S.recap.obj.done ? 'выполнена' : 'не выполнена'}</p>` : ''}`;
     if (me.isHost) { setBottom(`<button id="again">Новый поход</button>`); $('#again').onclick = () => act('start'); }
+    bindReacts();
   }
 }
 
@@ -335,7 +369,9 @@ function tick() {
   const c = $('#clock');
   if (S.phase === 'watch') { const l = left(S.endsAt); c.textContent = fmt(l); c.className = l <= 15 ? 'low' : ''; } else c.textContent = '';
   document.querySelectorAll('[data-live]').forEach((x) => (x.textContent = fmt(left(S.endsAt))));
+  document.querySelectorAll('b[data-jk]').forEach((x) => (x.textContent = S.joke ? left(S.joke.until) + ' с' : ''));
   if (S.event) $('#evTimer').textContent = left(S.event.endsAt) + ' с';
+  document.querySelectorAll('.engfix').forEach((b) => { const l = S.event ? left(S.event.endsAt) : 99; b.disabled = l > S.engWindow; b.textContent = l > S.engWindow ? `🛠 Аварийный ремонт — через ${l - S.engWindow} с (осталось ${S.me.engFixes})` : `🛠 Аварийный ремонт! (осталось ${S.me.engFixes})`; });
   const cd = $('#sabCd'); if (cd) { const l = left(S.me.sabReadyAt); cd.textContent = l ? `Перезарядка: ${l} с` : 'Готово к диверсии'; document.querySelectorAll('[data-sab]').forEach((b) => (b.disabled = l > 0 || (b.dataset.sab === 'alarm' && !!S.event))); }
 }
 setInterval(tick, 250);
@@ -344,10 +380,18 @@ setInterval(tick, 250);
 function needsMe(ev) {
   const me = S.me;
   if (!me.alive) return false;
-  if (ev.type === 'alarm' || ev.type === 'order') return !me.repaired;
-  if (ev.type === 'silence') return !me.repaired;
-  return true; // реактор
+  if (ev.type === 'alarm' || ev.type === 'order' || ev.type === 'silence') return !me.repaired;
+  if (ev.type === 'show') return me.confirmer;
+  if (ev.type === 'rollcall') return me.called;
+  if (ev.type === 'pitch') return !me.repaired;
+  return true; // реактор, кот
 }
+const canEngFix = (ev) => S.me.special === 'engineer' && S.me.alive && S.me.engFixes > 0 && ev && ['alarm', 'order', 'reactor'].includes(ev.type);
+function engFixHtml(ev) { return canEngFix(ev) ? `<button class="amber engfix" style="width:100%;margin:.4em 0">🛠 Аварийный ремонт (осталось ${S.me.engFixes})</button>` : ''; }
+function bindEngFix(root) { root.querySelectorAll('.engfix').forEach((b) => (b.onclick = async () => { if (await act('engfix')) $('#ev').classList.remove('on'); })); }
+const reactBar = () => `<div class="reacts">${(S.reactions || []).map((e) => `<button data-re="${e}">${e}</button>`).join('')}</div>`;
+let lastReact = 0;
+function bindReacts() { document.querySelectorAll('[data-re]').forEach((b) => (b.onclick = () => { const t = Date.now(); if (t - lastReact < 700) return; lastReact = t; buzz(10); post('/sub/api/act', { token, room, type: 'react', e: b.dataset.re }); })); }
 function engList(parts) { return parts.map((x) => `${esc(x.name)} <span class="${x.real ? 'y' : 'n'}">${x.real ? '✓' : '✗ делал вид'}</span>`).join(', '); }
 
 function openSecret() {
@@ -355,7 +399,7 @@ function openSecret() {
   const others = S.players.filter((p) => p.alive && p.id !== me.id);
   if (me.role === 'spy') {
     const o = S.obj;
-    b.innerHTML = `<div class="card" style="width:100%;border-color:var(--red)"><b class="spy">Вы — шпион.</b> ${S.mates.length ? 'Сообщники: ' + S.mates.map((m) => `<b>${esc(m.name)}</b>${m.alive ? '' : ' (за бортом)'}`).join(', ') : 'Вы действуете в одиночку.'}<br><span class="muted">Задания в списке — для вида. Можно выдавать себя за акустика, инженера или капитана.</span></div>
+    b.innerHTML = `<div class="card" style="width:100%;border-color:var(--red)"><b class="spy">Вы — шпион.</b> ${S.mates.length ? 'Сообщники: ' + S.mates.map((m) => `<b>${esc(m.name)}</b>${m.alive ? '' : ' (за бортом)'}`).join(', ') : 'Вы действуете в одиночку.'}<br><span class="muted">Задания в списке — для вида. Можно выдавать себя за акустика, инженера или капитана. Осторожно: экран показывает, сколько ремонтов реально засчитано.</span></div>
       ${o ? `<div class="card" style="width:100%"><b>🎯 Тайная цель:</b> ${esc(o.text)}<br>${o.done ? '<b class="spy">Выполнена! Корпус −15%</b>' : `Прогресс: ${o.count} / ${o.need}. Награда — корпус −15%.`}</div>` : ''}
       ${S.phase === 'watch' && me.alive ? `
       <div style="width:100%"><select id="sabComp">${S.comps.map((c) => `<option ${o && o.comp === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
@@ -371,12 +415,13 @@ function openSecret() {
       if (me.scan) ab = `<div class="card" style="width:100%;border-color:${me.scan.spy ? 'var(--red)' : 'var(--green)'}">🎧 Результат: <b>${esc(me.scan.name)}</b> — ${me.scan.spy ? '<b class="spy">ШПИОН</b>' : '<b style="color:var(--green)">не шпион</b>'}</div>`;
       else if (!me.alive) ab = '<p class="muted">Вы за бортом — способность потеряна.</p>';
       else if (S.phase === 'watch' || S.phase === 'meeting' || S.phase === 'vote') ab = `<p>Кого проверить? Это можно сделать <b>один раз</b>.</p>${others.map((p) => `<button class="vote" data-scan="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')}`;
-    } else if (sp === 'engineer') ab = `<p class="muted">Во время аварий, приказов и откачки вы видите у каждого участника ✓ (по‑настоящему) или ✗ (делал вид). Данные последнего ремонта — на экране заданий.</p>`;
+    } else if (sp === 'engineer') ab = `<p>Аварийных ремонтов осталось: <b>${me.engFixes}</b> из 2.</p><p class="muted">Во время аварии, приказа или нестабильного реактора в последние ${S.engWindow} секунд появится кнопка «🛠 Аварийный ремонт». Она устраняет проблему сразу, даже если шпион мешает. На экране напишут «аварийная бригада», ваше имя не покажут.</p>`;
     else if (sp === 'captain') ab = me.vetoUsed ? '<p class="muted">Вы уже использовали вето.</p>' : `<p class="muted">Во время голосования здесь появится кнопка вето.</p>${S.phase === 'vote' && me.alive ? '<button class="amber" id="vetoBtn" style="width:100%">⚖ Наложить вето — никого не выбрасывать</button>' : ''}`;
     b.innerHTML = `<div class="card" style="width:100%;border-color:var(--cyan)"><b class="crewc">Вы — член экипажа${info ? ': ' + esc(info.name) : ''}.</b><br>${info ? esc(info.text) : 'Секретных заданий у вас нет.'}</div>${ab}
       ${!sp ? `<p class="muted">Подсказки:</p><ul class="muted" style="line-height:1.5;padding-left:1.2em;margin:0">
       <li>Следите, кто откликается на аварии и сколько ремонтов реально засчитано.</li>
       <li>При «сбое оборудования» датчики называют, чьи телефоны были активны.</li>
+      <li>Если на экране «участвовало» больше, чем «засчитано», — кто-то только делал вид.</li>
       <li>Если подозреваете кого-то прямо сейчас — созовите собрание.</li></ul>` : ''}`;
     b.querySelectorAll('[data-scan]').forEach((x) => (x.onclick = async () => { const n = S.players.find((p) => p.id === Number(x.dataset.scan)); if (confirm(`Проверить ${n ? n.name : ''}? Это единственная проверка за игру.`)) { await act('scan', { target: Number(x.dataset.scan) }); setTimeout(openSecret, 300); } }));
     const vb = $('#vetoBtn'); if (vb) vb.onclick = async () => { if (confirm('Наложить вето? В этот раз никого не выбросят. Можно один раз за игру.')) { if (await act('veto')) $('#secret').classList.remove('on'); } };
@@ -424,7 +469,7 @@ function openPump(comp) {
     if (taps >= need) return; taps++; ring.style.setProperty('--p', (taps / need * 100) + '%'); buzz(8);
     if (taps < need) return;
     if (S.me.role === 'spy') {
-      box.innerHTML = `<div class="center"><b class="spy">Только вы видите этот выбор</b></div><button style="width:100%" id="real">Откачать по-настоящему</button><button class="red" style="width:100%" id="fake">Сделать вид</button><p class="muted center" style="font-size:.9em">Инженер увидит, что вы только делали вид.</p>`;
+      box.innerHTML = `<div class="center"><b class="spy">Только вы видите этот выбор</b></div><button style="width:100%" id="real">Откачать по-настоящему</button><button class="red" style="width:100%" id="fake">Сделать вид</button><p class="muted center" style="font-size:.9em">Экран покажет, сколько откачек реально засчитано.</p>`;
       box.querySelector('#real').onclick = async () => { if (await act('pump', { comp })) $('#mg').classList.remove('on'); };
       box.querySelector('#fake').onclick = async () => { if (await act('pump', { comp, fake: true })) $('#mg').classList.remove('on'); };
     } else if (await act('pump', { comp })) $('#mg').classList.remove('on');
@@ -545,13 +590,60 @@ const MG = {
     draw();
   },
 };
+function jokeBlock() {
+  const j = S.joke; if (!j) return '';
+  if (j.stage === 'write') return `<div class="card" style="border-color:#f15bb5"><div class="muted">🎤 Байки кают-компании · ещё <b data-jk></b></div><div style="font-size:1.2em;font-weight:800;margin:.3em 0 .6em">${esc(j.prompt)}</div>
+    <textarea id="jokeInput" rows="2" maxlength="70" placeholder="Ваш ответ — анонимно">${esc(jokeDraft || j.mine || '')}</textarea><button id="jokeSend" style="width:100%;margin-top:8px">${j.mine ? 'Изменить ответ' : 'Отправить'}</button>${j.mine ? `<div class="muted" style="margin-top:6px">Отправлено: «${esc(j.mine)}»</div>` : ''}</div>`;
+  if (j.stage === 'vote') return `<div class="card" style="border-color:#f15bb5"><div class="muted">🎤 ${esc(j.prompt)} — какая байка смешнее?</div>${j.list.filter((x) => x.k !== j.myKey).map((x) => `<button class="jk ${j.myVote === x.k ? 'on' : ''}" data-jk="${x.k}">${esc(x.text)}</button>`).join('')}<div class="muted">Победитель получит голос весом 1,5 в этом голосовании.</div></div>`;
+  if (j.winner) return `<div class="card" style="border-color:#f15bb5">🎤 Лучшая байка — <b>${esc(j.winner.name)}</b>: «${esc(j.winner.text)}»</div>`;
+  return '';
+}
+function bindJoke() {
+  const send = $('#jokeSend');
+  if (send) send.onclick = async () => { const t = $('#jokeInput').value.trim(); if (!t) return toast('Напишите что-нибудь'); if (await act('joke', { text: t })) { jokeDraft = ''; $('#jokeInput').blur(); lastKey = ''; render(); } };
+  const ji = $('#jokeInput'); if (ji) ji.oninput = () => { jokeDraft = ji.value; };
+  document.querySelectorAll('button[data-jk]').forEach((b) => (b.onclick = () => act('jokeVote', { k: b.dataset.jk })));
+}
+const needMotionPerm = () => typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function' && !localStorage.getItem('sub_motion');
+async function askMotion() { try { const r = await DeviceOrientationEvent.requestPermission(); if (r === 'granted') { localStorage.setItem('sub_motion', '1'); toast('Датчик наклона включён'); } else toast('Без датчика шарик можно вести пальцем'); } catch (e) { toast('Без датчика шарик можно вести пальцем'); } lastKey = ''; render(); }
+function runPitch(body, done) {
+  const arena = body.querySelector('#arena'), ball = body.querySelector('#ball'), bar = body.querySelector('#pbar');
+  const a0 = Math.random() * 6.28;
+  let x = Math.cos(a0) * .7, y = Math.sin(a0) * .7, vx = 0, vy = 0, held = 0, tiltX = null, tiltY = null, base = null, finger = null, finished = false;
+  let wx = (Math.random() - .5), wy = (Math.random() - .5), last = performance.now();
+  const onOri = (e) => { if (e.gamma == null) return; if (!base) base = { g: e.gamma, b: e.beta }; tiltX = (e.gamma - base.g) / 25; tiltY = (e.beta - base.b) / 25; };
+  window.addEventListener('deviceorientation', onOri);
+  const pos = (e) => { const r = arena.getBoundingClientRect(); finger = { x: ((e.clientX - r.left) / r.width - .5) * 2, y: ((e.clientY - r.top) / r.height - .5) * 2 }; };
+  arena.addEventListener('pointerdown', (e) => { pos(e); arena.setPointerCapture(e.pointerId); });
+  arena.addEventListener('pointermove', (e) => { if (finger) pos(e); });
+  arena.addEventListener('pointerup', () => { finger = null; });
+  const loop = (t) => {
+    if (finished || !body.isConnected) { window.removeEventListener('deviceorientation', onOri); return; }
+    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    if (Math.random() < .025) { const a = Math.random() * 6.28; wx = Math.cos(a); wy = Math.sin(a); }
+    let ax = wx * 2.4, ay = wy * 2.4;
+    if (tiltX !== null) { ax += tiltX * 3; ay += tiltY * 3; }
+    if (finger) { ax += (finger.x - x) * 18; ay += (finger.y - y) * 18; }
+    vx = (vx + ax * dt) * .93; vy = (vy + ay * dt) * .93;
+    x += vx * dt; y += vy * dt;
+    const r = Math.hypot(x, y); if (r > .84) { x *= .84 / r; y *= .84 / r; vx *= -.4; vy *= -.4; }
+    ball.style.left = (42 + x * 50) + '%'; ball.style.top = (42 + y * 50) + '%';
+    if (Math.hypot(x, y) < .3) held += dt; else held = Math.max(0, held - dt * .5);
+    bar.style.width = Math.min(100, held / 4 * 100) + '%';
+    if (held >= 4) { finished = true; window.removeEventListener('deviceorientation', onOri); done(); return; }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
 function shuffleA(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 // ——— аварии и приказы ———
 function evStatus() {
   const ev = S.event, el = $('#evStatus'); if (!ev || !el) return;
-  const eng = S.me.special === 'engineer' && ev.parts;
+  const eng = false;
   if (ev.type === 'reactor') el.innerHTML = `<div class="holdbar">${Array.from({ length: ev.holdNeed }, (_, i) => `<i class="${i < ev.hold ? 'on' : ''}"></i>`).join('')}</div><div class="muted center" style="margin-top:8px">Держат: ${ev.holders.length ? ev.holders.map(esc).join(', ') : 'никто'}</div>`;
+  else if (ev.type === 'pitch') el.innerHTML = `Справились ${ev.real} из ${ev.need}${ev.names.length ? ': ' + ev.names.map(esc).join(', ') : ''}`;
+  else if (['cat', 'show', 'rollcall'].includes(ev.type)) el.innerHTML = '';
   else if (ev.type === 'silence') el.innerHTML = S.me.repaired ? '<b class="spy">Вы нарушили тишину!</b>' : (ev.violators.length ? 'Уже нарушили: ' + ev.violators.map(esc).join(', ') : '');
   else el.innerHTML = `Нужно ${ev.need} · засчитано ${ev.real}${eng ? '<div class="eng" style="margin-top:6px">' + engList(ev.parts) + '</div>' : (ev.names.length ? '<div class="muted">' + ev.names.map(esc).join(', ') + '</div>' : '')}`;
 }
@@ -561,14 +653,14 @@ function openEvent() {
   evShownFor = ev.id;
   $('#mg').classList.remove('on'); $('#secret').classList.remove('on');
   const m = $('#ev'); m.className = 'modal on ' + (ev.type === 'alarm' ? '' : ev.type);
-  $('#evTitle').textContent = { alarm: '🚨 ', order: '📡 ', reactor: '☢ ', silence: '🤫 ' }[ev.type] + ev.title;
-  $('#evClose').style.display = ev.type === 'silence' ? 'none' : '';
+  $('#evTitle').textContent = { alarm: '🚨 ', order: '📡 ', reactor: '☢ ', silence: '🤫 ', cat: '🐈 ', show: '🎭 ', rollcall: '📣 ', pitch: '🌊 ' }[ev.type] + (ev.type === 'show' ? 'Приказ штаба' : ev.type === 'rollcall' ? 'Перекличка' : ev.title);
+  $('#evClose').style.display = ev.type === 'silence' || ev.type === 'rollcall' ? 'none' : '';
   const body = $('#evBody');
   const spyChoice = (send) => {
     body.innerHTML = `<div class="center"><b class="spy">Только вы видите этот выбор</b></div>
       <button style="width:100%" id="real">${ev.type === 'alarm' ? 'Починить по-настоящему' : 'Выполнить по-настоящему'}</button>
       <button class="red" style="width:100%" id="fake">Сделать вид (саботаж)</button>
-      <p class="muted center" style="font-size:.9em">Ваше имя появится на экране в любом случае. Но экран покажет, сколько ремонтов сработало, а инженер видит всё.</p>`;
+      <p class="muted center" style="font-size:.9em">Ваше имя появится на экране в любом случае. Но экран покажет, сколько ремонтов реально засчитано.</p>`;
     body.querySelector('#real').onclick = async () => { if (await send(false)) m.classList.remove('on'); };
     body.querySelector('#fake').onclick = async () => { if (await send(true)) m.classList.remove('on'); };
   };
@@ -597,6 +689,20 @@ function openEvent() {
     ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => hb.addEventListener(t, () => set(false)));
     hb.addEventListener('contextmenu', (e) => e.preventDefault());
     m._release = () => set(false);
+  } else if (ev.type === 'cat') {
+    body.innerHTML = `<div style="font-size:5em">🐈💤</div><div class="center">Мурзик уснул прямо на пульте управления!<br><span class="muted">Первый, кто погладит, получит бонус для экипажа.</span></div><button class="amber bigbtn" id="pet">🐾<br>Погладить</button>`;
+    body.querySelector('#pet').onclick = async () => { buzz([30, 30, 30, 30, 30]); if (await act('pet')) m.classList.remove('on'); };
+  } else if (ev.type === 'show') {
+    body.innerHTML = `<div class="center" style="font-size:1.5em;font-weight:900;color:#ffd1ec">${esc(ev.title)}</div><p class="center muted">Вы подтверждаете приказ штаба. Когда экипаж выполнит его — нажмите кнопку. Будьте строги, но справедливы!</p><button id="showOk" style="width:100%;padding:1.2em;font-size:1.2em">✅ Выполнено!</button>`;
+    body.querySelector('#showOk').onclick = async () => { if (await act('showDone')) m.classList.remove('on'); };
+  } else if (ev.type === 'rollcall') {
+    buzz([400, 100, 400]);
+    body.innerHTML = `<div class="center" style="font-size:1.4em">Командир вызывает вас!</div><button class="bigbtn" id="here" style="background:var(--cyan)">Я!</button>`;
+    body.querySelector('#here').onpointerdown = async () => { if (await act('here')) m.classList.remove('on'); };
+  } else if (ev.type === 'pitch') {
+    body.innerHTML = `<div class="center muted">Наклоняйте телефон и удерживайте шарик в зелёном круге 4 секунды. Нет датчика — ведите шарик пальцем.</div><div class="arena" id="arena"><div class="zone"></div><div class="ball" id="ball"></div></div><div class="pbar"><i id="pbar"></i></div>${needMotionPerm() ? '<button class="ghost" id="motion2">📱 Включить датчик наклона</button>' : ''}<div id="evStatus" class="center"></div>`;
+    const mb = body.querySelector('#motion2'); if (mb) mb.onclick = async () => { await askMotion(); mb.remove(); };
+    runPitch(body, async () => { if (await act('balance')) { body.innerHTML = '<div class="big" style="color:var(--green)">✓</div><div>Равновесие удержано!</div>'; setTimeout(() => m.classList.remove('on'), 900); } });
   } else if (ev.type === 'silence') {
     body.innerHTML = `<div class="shh" id="shh">🤫</div><div class="big center" style="font-size:1.6em">Не трогайте телефон!</div><div class="muted center">Рядом враг. Любое касание экрана — шум.</div><div id="evStatus" class="center"></div>
       ${S.me.role === 'spy' ? '<p class="muted center" style="font-size:.9em">Шпион может нашуметь нарочно: корпус −10%, но вас увидят.</p>' : ''}`;
@@ -604,6 +710,7 @@ function openEvent() {
     m.onpointerdown = () => { if (sent || !S.event || S.event.type !== 'silence') return; sent = true; post('/sub/api/act', { token, room, type: 'silenceTouch' }); buzz([200, 80, 200]); };
   }
   if (ev.type !== 'silence') m.onpointerdown = null;
+  if (canEngFix(ev)) { body.insertAdjacentHTML('beforeend', engFixHtml(ev)); bindEngFix(body); }
   evStatus();
 }
 $('#evClose').onclick = () => { if ($('#ev')._release) $('#ev')._release(); evDismissed = S.event ? S.event.id : null; $('#ev').classList.remove('on'); evShownFor = null; lastKey = ''; render(); };

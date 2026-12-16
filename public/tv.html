@@ -20,6 +20,9 @@
   .srow b { font-variant-numeric: tabular-nums; }
   .srow.st .nm::after { content: " · ведущий"; color: var(--gold); font-size: .8em; }
   .srow.off { opacity: .45; }
+  .kick { margin-left: .6em; opacity: .35; cursor: pointer; font-weight: 400; }
+  .kick:hover { opacity: 1; color: var(--accent); }
+  .srow.off .kick { opacity: .9; color: var(--accent); }
   main { display: flex; flex-direction: column; min-height: 0; padding: 2.2vh 2vw; }
   header { display: flex; align-items: center; gap: 1.2em; color: var(--muted); }
   header .grow { flex: 1; }
@@ -176,7 +179,8 @@ function renderTokens() {
 
 function renderScores() {
   const list = [...S.players].sort((a, b) => b.score - a.score);
-  $('#scores').innerHTML = list.map((p) => `<div class="srow ${p.id === S.storyteller ? 'st' : ''} ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}${p.online ? '' : ' (не в сети)'}</span><b>${p.score}</b></div>`).join('') || '<div class="muted">Пока никого нет</div>';
+  $('#scores').innerHTML = list.map((p) => `<div class="srow ${p.id === S.storyteller ? 'st' : ''} ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}${p.online ? '' : ' (не в сети)'}</span><b>${p.score}<span class="kick" data-kick="${p.id}" title="Убрать из игры">✕</span></b></div>`).join('') || '<div class="muted">Пока никого нет</div>';
+  $('#scores').querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => { const pl = P(Number(x.dataset.kick)); if (pl && confirm(`Убрать ${pl.name} из игры?` + (pl.id === S.storyteller && ['tell', 'pick', 'vote'].includes(S.phase) ? ' Он(а) сейчас ведущий — раунд будет отменён.' : ''))) act('kick', { id: pl.id }); }));
 }
 
 function chips() {
