@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Табло — главный экран</title>
+<script src="/qrcode.js"></script>
+<style>
+  :root { --bg: #060c2e; --blue: #1238a8; --blue2: #0b2470; --gold: #ffc93c; --gold2: #ffe08a; --text: #f3f6ff; --muted: #9aa6d6; --line: rgba(160,180,255,.2);
+    --green: #3ee08a; --red: #ff5d6c; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(1200px 700px at 50% -10%, #23308a 0%, transparent 60%), radial-gradient(900px 600px at 50% 120%, #2a1460 0%, transparent 60%), var(--bg); color: var(--text); font-family: var(--sans); font-size: clamp(13px, 1.05vw, 24px); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: .7em 1.2em; background: var(--gold); color: #2a1a00; font-weight: 800; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button:disabled { opacity: .4; cursor: default; }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: .85em; height: .85em; border-radius: 50%; vertical-align: -.08em; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 1.4vh 1.6vw; gap: 1.2vh; }
+  header { display: flex; align-items: center; gap: 1em; position: relative; z-index: 20; }
+  header button { padding: .4em .8em; font-size: .85em; }
+  .logo { font: 900 1.6em var(--serif); letter-spacing: .25em; color: var(--gold); text-shadow: 0 0 20px rgba(255,201,60,.45); }
+  .grow { flex: 1; }
+  .tag { color: var(--muted); font-family: var(--mono); }
+  #stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; text-align: center; position: relative; }
+  #scores { display: flex; gap: 1vw; justify-content: center; flex-wrap: wrap; }
+  .sc { min-width: 11vw; padding: .55em 1.1em; border-radius: 16px; background: linear-gradient(180deg, var(--blue), var(--blue2)); border: 2px solid rgba(255,255,255,.12); text-align: center; position: relative; transition: transform .2s, border-color .2s; }
+  .sc .nm { font-weight: 700; font-size: 1.05em; } .sc .pt { font: 900 1.9em var(--mono); color: var(--gold); }
+  .sc .pt.neg { color: var(--red); }
+  .sc.chooser { border-color: var(--gold); box-shadow: 0 0 22px rgba(255,201,60,.45); }
+  .sc.chooser::before { content: "выбирает"; position: absolute; top: -.85em; left: 50%; transform: translateX(-50%); background: var(--gold); color: #2a1a00; font-size: .7em; font-weight: 800; padding: .05em .6em; border-radius: 999px; }
+  .sc.active { border-color: var(--green); transform: scale(1.08); box-shadow: 0 0 30px rgba(62,224,138,.5); }
+  .sc.tried { opacity: .5; }
+  .sc.off { opacity: .45; }
+  .sc .tag2 { position: absolute; bottom: -.8em; left: 50%; transform: translateX(-50%); font-size: .7em; font-weight: 800; padding: .05em .6em; border-radius: 999px; white-space: nowrap; }
+  /* табло */
+  .board { display: grid; gap: .55vw; width: 100%; max-width: 1700px; }
+  .board .th { background: linear-gradient(180deg, #1d46c8, #0f2a86); border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: .4em .8em; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; font-size: 1.05em; text-align: center; line-height: 1.15; border: 1px solid rgba(255,255,255,.15); }
+  .board .cell { background: linear-gradient(180deg, #1a3fb8, #0c2275); border-radius: 10px; display: flex; align-items: center; justify-content: center; font: 900 2.3em var(--mono); color: var(--gold); text-shadow: 0 2px 0 #7a5400, 0 0 18px rgba(255,201,60,.35); border: 1px solid rgba(255,255,255,.15); cursor: pointer; transition: transform .1s, filter .15s; }
+  .board .cell:hover { filter: brightness(1.25); transform: scale(1.03); }
+  .board .cell.used { background: rgba(20,40,120,.35); color: transparent; text-shadow: none; cursor: default; border-color: rgba(255,255,255,.05); }
+  .board .cell.none { visibility: hidden; }
+  /* вопрос */
+  .qcard { width: min(88%, 1500px); min-height: 40vh; border-radius: 26px; background: linear-gradient(180deg, #1a3fb8, #0a1d66); border: 2px solid rgba(255,255,255,.18); box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3vh 4vw; gap: 2vh; position: relative; }
+  .qcard .meta { color: var(--gold2); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: 1.1em; }
+  .qcard .q { font: 700 2.6em/1.25 var(--serif); }
+  .qcard .ans { font: 900 2.4em var(--serif); color: var(--gold); }
+  .status { font-size: 1.6em; font-weight: 800; min-height: 1.5em; }
+  .status.open { color: var(--green); animation: pulse 0.8s ease-in-out infinite; }
+  .status.wrong { color: var(--red); }
+  .tbar { width: 60%; height: 8px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .tbar i { display: block; height: 100%; background: var(--gold); width: 100%; transition: width .25s linear; }
+  .big { font-size: 3em; font-weight: 900; line-height: 1.1; }
+  .huge { font-size: 5em; line-height: 1; }
+  .splash { font: 900 6em var(--serif); color: var(--gold); text-shadow: 0 0 40px rgba(255,201,60,.6); animation: zoom .8s ease both; }
+  .chips { display: flex; flex-wrap: wrap; gap: .6em; justify-content: center; }
+  .chip { display: inline-flex; align-items: center; gap: .4em; padding: .35em .85em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); white-space: nowrap; }
+  .chip.on { border-color: var(--gold); background: rgba(255,201,60,.15); }
+  .chip.done { border-color: var(--green); }
+  .ftheme { font-size: 1.6em; font-weight: 800; padding: .3em 1em; border-radius: 12px; background: linear-gradient(180deg, #1a3fb8, #0c2275); margin: .2em; }
+  .ftheme.removed { opacity: .25; text-decoration: line-through; }
+  .fres { display: flex; gap: 1.2vw; flex-wrap: wrap; justify-content: center; }
+  .fcard { min-width: 16vw; padding: 1em 1.2em; border-radius: 18px; background: linear-gradient(180deg, var(--blue), var(--blue2)); border: 2px solid var(--line); }
+  .fcard.ok { border-color: var(--green); } .fcard.bad { border-color: var(--red); } .fcard.wait { border-color: var(--gold); animation: pulse 1s infinite; }
+  .fcard .a { font: 800 1.5em var(--serif); margin: .3em 0; }
+  @keyframes pulse { 50% { opacity: .55 } }
+  @keyframes zoom { from { transform: scale(.6); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+  /* лобби */
+  .lobby { display: grid; grid-template-columns: auto 1fr; gap: 3.5vw; align-items: start; text-align: left; width: 100%; max-width: 1600px; }
+  .qr { background: #fff; padding: 1vw; border-radius: 18px; width: min(32vh, 22vw); }
+  .qr svg { width: 100%; height: auto; display: block; }
+  .url { font: 700 1.25em var(--mono); color: var(--gold); text-align: center; margin-top: .5em; word-break: break-all; }
+  .room { text-align: center; color: var(--muted); } .room b { font: 900 1.9em var(--mono); color: var(--text); letter-spacing: .2em; margin-left: .3em; }
+  .settings { display: grid; grid-template-columns: auto auto; gap: .6em 1.2em; align-items: center; justify-content: start; margin: 1em 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--text); border-radius: 0; padding: .45em .9em; font-weight: 600; }
+  .seg button.on { background: var(--gold); color: #2a1a00; }
+  select { font: inherit; padding: .45em .7em; border-radius: 10px; background: #0c1a55; color: var(--text); border: 1px solid var(--line); }
+  .plist { display: flex; flex-wrap: wrap; gap: .6em; margin: .8em 0; }
+  .plist .chip { font-size: 1.1em; cursor: pointer; }
+  .plist .chip .x { opacity: .5; margin-left: .2em; }
+  .rtag { font-size: .7em; font-weight: 800; padding: .05em .5em; border-radius: 999px; background: var(--gold); color: #2a1a00; }
+  .rtag.host { background: #b388ff; } .rtag.spec { background: rgba(255,255,255,.2); color: var(--text); }
+  .rules { color: var(--muted); line-height: 1.5; max-width: 54em; font-size: .92em; }
+  /* модальные окна */
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(3,6,25,.9); display: none; align-items: center; justify-content: center; }
+  .modal.on { display: flex; }
+  .modal .box { background: #0b1650; border: 1px solid var(--line); border-radius: 20px; padding: 1.3em 1.6em; width: min(92vw, 1100px); max-height: 90vh; overflow: auto; text-align: left; }
+  .modal textarea { width: 100%; height: 42vh; font: .95em var(--mono); background: #060c2e; color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: .8em; resize: vertical; }
+  .row { display: flex; gap: .7em; align-items: center; flex-wrap: wrap; }
+  .err { color: var(--red); font-size: .9em; white-space: pre-line; }
+  .ok { color: var(--green); }
+  .prow { display: flex; align-items: center; gap: .7em; padding: .45em 0; border-bottom: 1px solid var(--line); }
+  .prow button { padding: .35em .7em; }
+  #reacts { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+  .fl { position: absolute; font-size: 3em; animation: floatup 2.6s ease-out forwards; text-align: center; }
+  .fl small { display: block; font-size: .28em; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000; }
+  @keyframes floatup { from { transform: translateY(0) scale(.6); opacity: 0 } 15% { opacity: 1; transform: translateY(-4vh) scale(1.1) } to { transform: translateY(-30vh) scale(1); opacity: 0 } }
+  #offline { position: fixed; inset: 0; background: rgba(3,6,25,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #14206b; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">ТАБЛО</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="advBtn">Дальше ⏭</button>
+    <button class="ghost" id="plBtn">👥 Игроки</button>
+    <button class="ghost" id="stopBtn">⏹ Завершить</button>
+    <button class="ghost" id="sndBtn">🔊</button>
+    <button class="ghost" id="fsBtn">⛶</button>
+  </header>
+  <section id="stage"></section>
+  <div id="scores"></div>
+</div>
+<div class="modal" id="pmodal"><div class="box"><div class="row"><b style="font-size:1.3em">👥 Игроки и счёт</b><span class="grow"></span><button class="ghost" data-close>✕</button></div>
+  <p class="muted">Поправить счёт вручную или убрать того, кто ушёл.</p><div id="pmList"></div></div></div>
+<div class="modal" id="tmodal"><div class="box">
+  <div class="row"><b style="font-size:1.3em">📝 Свои темы</b><span class="grow"></span><button class="ghost" data-close>✕</button></div>
+  <p class="muted" style="margin:.4em 0 .8em">Вставьте темы в формате ниже или загрузите файл .txt / .csv. Темы сохраняются на этом ноутбуке.<br>
+  <code>Тема: Название</code> — затем строки <code>цена | вопрос | ответ | неверный 1 | неверный 2 | неверный 3</code>. Неверные варианты нужны только для автопроверки. <code>Финал: Тема</code> — затем одна строка <code>вопрос | ответ | …</code>.</p>
+  <textarea id="tText" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:.8em">
+    <button id="tSave">Сохранить и использовать</button>
+    <label class="ghost" style="border:1px solid var(--line);border-radius:12px;padding:.6em 1em;cursor:pointer">📂 Загрузить файл<input type="file" id="tFile" accept=".txt,.csv,.tsv,text/plain" hidden></label>
+    <button class="ghost" id="tTemplate">Вставить пример</button>
+    <button class="ghost" id="tDownload">⬇ Скачать шаблон</button>
+    <button class="ghost" id="tClear">Очистить</button>
+  </div>
+  <div id="tInfo" style="margin-top:.8em"></div>
+</div></div>
+<div id="reacts"></div>
+<div id="offline">Нет связи с сервером… переподключаюсь</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, off = 0, es = null, lastKey = '', sound = true;
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('quiz_tv_room') || '';
+const P = (id) => S.players.find((p) => p.id === id);
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  unlockAudio();
+  const r = await fetch('/quiz/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+  return !r.error;
+}
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#advBtn').onclick = () => act('advance');
+$('#stopBtn').onclick = () => { if (confirm('Завершить игру и вернуться в лобби?')) act('lobby'); };
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; if (!sound) try { speechSynthesis.cancel(); } catch (e) {} };
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => b.closest('.modal').classList.remove('on')));
+
+// ——— звук и голос ———
+let AC = null;
+function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+document.addEventListener('click', unlockAudio);
+function beep(f, d, type = 'sine', v = .15, delay = 0) { if (!sound || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
+let ruVoice = null;
+function pickVoice() { try { ruVoice = speechSynthesis.getVoices().find((x) => /^ru/i.test(x.lang)) || null; } catch (e) {} }
+try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+function say(t, rate = 1.05) { if (!sound || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = rate; speechSynthesis.speak(u); } catch (e) {} }
+function sounds(a, b) {
+  if (!a) return;
+  const pc = a.phase !== b.phase;
+  if (pc && b.phase === 'read' && b.settings.voice && b.cur && b.cur.q) say(b.cur.q, 1.1);
+  if (pc && b.phase === 'buzz' && a.phase === 'read') beep(880, .25, 'sine', .18);
+  if (pc && b.phase === 'answer') { try { speechSynthesis.cancel(); } catch (e) {} beep(1200, .12, 'square', .1); beep(1600, .2, 'square', .1, .1); }
+  if (pc && b.phase === 'reveal' && b.cur) { if (b.cur.result && b.cur.result.ok) { beep(660, .12); beep(990, .35, 'sine', .15, .12); } else beep(220, .5, 'sawtooth', .08); }
+  if (b.cur && b.cur.lastWrong && (!a.cur || JSON.stringify(a.cur.lastWrong) !== JSON.stringify(b.cur.lastWrong)) && b.phase === 'buzz') beep(200, .4, 'sawtooth', .1);
+  if (pc && b.phase === 'cat') { beep(700, .2, 'triangle', .12); beep(950, .3, 'triangle', .12, .2); say('Кот в мешке!'); }
+  if (pc && b.phase === 'auction') { say('Аукцион!'); }
+  if (pc && b.phase === 'round') say(`Раунд ${b.round}`);
+  if (pc && b.phase === 'final_remove') say('Финал! Убираем темы.');
+  if (pc && b.phase === 'final_answer' && b.final && b.final.q && b.settings.voice) say(b.final.q, 1.05);
+  if (pc && b.phase === 'end') { beep(523, .2, 'square', .08); beep(659, .2, 'square', .08, .2); beep(784, .5, 'square', .08, .4); }
+}
+
+// ——— подключение ———
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/quiz/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.react) return showReact(d.react);
+    const prev = S; S = d; off = S.now - Date.now();
+    if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('quiz_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/quiz/tv?room=' + roomCode); pushTopics(); }
+    if (!prev) pushTopics();
+    sounds(prev, S); render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+
+function showReact(r) {
+  const el = document.createElement('div'); el.className = 'fl';
+  const card = document.querySelector(`[data-pid="${r.id}"]`);
+  let x = 10 + Math.random() * 80, y = 75;
+  if (card) { const b = card.getBoundingClientRect(); x = (b.left + b.width / 2) / innerWidth * 100; y = b.top / innerHeight * 100 - 4; }
+  el.style.left = `calc(${x}vw - .6em)`; el.style.top = y + 'vh';
+  el.innerHTML = `${r.e}<small>${esc(r.name)}</small>`;
+  $('#reacts').appendChild(el); setTimeout(() => el.remove(), 2700);
+}
+
+// ——— свои темы ———
+const TEMPLATE = `// Свои темы для «Табло». Строки, начинающиеся с //, — комментарии.
+// Тема: Название — затем вопросы: цена | вопрос | ответ | неверный 1 | неверный 2 | неверный 3
+// Неверные варианты нужны только для автоматической проверки (когда нет ведущего).
+// Можно и без цены — тогда вопросы идут по порядку: 100, 200, 300…
+
+Тема: Наша компания
+100 | Как зовут кота Ани? | Барсик | Мурзик | Пушок | Тимофей
+200 | В каком городе мы встретили Новый год? | В Казани | В Сочи | В Минске | В Питере
+300 | Кто из нас лучше всех готовит плов? | Борис | Аня | Вика | Гоша
+400 | Сколько лет мы дружим? | 10 | 5 | 7 | 12
+500 | Какое любимое слово Димы? | Короче | Типа | Как бы | Вообще
+
+Финал: Путешествия
+Куда мы ездили летом 2024 года? | На Байкал | В Карелию | На Алтай | В Калининград
+`;
+function parseTopics(text) {
+  const themes = [], finals = [], errors = [];
+  let cur = null, fin = null;
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('//')) return;
+    let m;
+    if ((m = line.match(/^(?:тема|theme)\s*[:：]\s*(.+)$/i))) { cur = { name: m[1].trim(), qs: [] }; themes.push(cur); fin = null; return; }
+    if ((m = line.match(/^(?:финал|final)\s*[:：]\s*(.+)$/i))) { fin = { name: m[1].trim() }; cur = null; return; }
+    const sep = line.includes('|') ? /\s*\|\s*/ : line.includes('\t') ? /\t/ : /\s*;\s*/;
+    const parts = line.split(sep).map((x) => x.trim());
+    while (parts.length && parts[parts.length - 1] === '') parts.pop();
+    if (fin) {
+      if (parts.length < 2) { errors.push(`Строка ${i + 1}: для финала нужны вопрос и ответ через «|»`); return; }
+      finals.push({ name: fin.name, q: parts[0], a: parts[1], w: parts.slice(2, 5) }); fin = null; return;
+    }
+    if (!cur) { errors.push(`Строка ${i + 1}: сначала напишите «Тема: …»`); return; }
+    let p = null;
+    if (/^\d+$/.test(parts[0])) { p = Number(parts.shift()); if (p >= 100) p = p / 100; }
+    if (parts.length < 2) { errors.push(`Строка ${i + 1}: нужны вопрос и ответ через «|»`); return; }
+    cur.qs.push({ p: p || cur.qs.length + 1, q: parts[0], a: parts[1], w: parts.slice(2, 5) });
+  });
+  return { themes: themes.filter((t) => t.qs.length), finals, errors };
+}
+function topicsInfo(r) {
+  const noOpts = r.themes.reduce((n, t) => n + t.qs.filter((q) => !q.w.length).length, 0);
+  let h = r.themes.length || r.finals.length ? `<div class="ok">✓ Тем: ${r.themes.length} (вопросов: ${r.themes.reduce((n, t) => n + t.qs.length, 0)}), финальных вопросов: ${r.finals.length}</div>` : '<div class="muted">Своих тем пока нет.</div>';
+  if (noOpts) h += `<div class="muted">Вопросов без неверных вариантов: ${noOpts} — при автопроверке они пропускаются, с ведущим играются.</div>`;
+  if (r.errors.length) h += `<div class="err">${r.errors.slice(0, 8).map(esc).join('\n')}${r.errors.length > 8 ? '\n…' : ''}</div>`;
+  return h;
+}
+function pushTopics() {
+  const text = localStorage.getItem('quiz_topics') || '';
+  const r = parseTopics(text);
+  if (S && S.phase === 'lobby') act('topics', { themes: r.themes, finals: r.finals });
+}
+function openTopics() { $('#tText').value = localStorage.getItem('quiz_topics') || ''; $('#tInfo').innerHTML = topicsInfo(parseTopics($('#tText').value)); $('#tmodal').classList.add('on'); }
+$('#tText').oninput = () => { $('#tInfo').innerHTML = topicsInfo(parseTopics($('#tText').value)); };
+$('#tSave').onclick = async () => { const t = $('#tText').value; const r = parseTopics(t); localStorage.setItem('quiz_topics', t); if (await act('topics', { themes: r.themes, finals: r.finals })) { toast(`Сохранено: тем ${r.themes.length}, финалов ${r.finals.length}`); $('#tmodal').classList.remove('on'); } };
+$('#tTemplate').onclick = () => { $('#tText').value = ($('#tText').value.trim() ? $('#tText').value.trim() + '\n\n' : '') + TEMPLATE; $('#tText').oninput(); };
+$('#tClear').onclick = () => { if (confirm('Очистить свои темы?')) { $('#tText').value = ''; $('#tText').oninput(); } };
+$('#tDownload').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + TEMPLATE], { type: 'text/plain;charset=utf-8' })); a.download = 'tablo-temy.txt'; a.click(); };
+$('#tFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const buf = await f.arrayBuffer();
+  let text = new TextDecoder('utf-8').decode(buf);
+  if (text.includes('�')) text = new TextDecoder('windows-1251').decode(buf); // файлы из Excel
+  $('#tText').value = text.replace(/^﻿/, ''); $('#tText').oninput(); e.target.value = '';
+};
+
+// ——— отрисовка ———
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="prow"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span class="muted">${roleName(p.role)} · ${p.online ? 'в сети' : '<span style="color:var(--red)">нет связи</span>'}</span><span class="grow"></span>
+    ${p.role === 'player' ? `<b style="font-family:var(--mono);color:var(--gold);min-width:4em;text-align:right">${p.score}</b><button class="ghost" data-sc="${p.id}" data-d="-100">−100</button><button class="ghost" data-sc="${p.id}" data-d="100">+100</button>` : ''}
+    <button style="background:var(--red);color:#fff" data-rm="${p.id}">Убрать</button></div>`).join('') || '<p class="muted">Никого нет</p>';
+  $('#pmList').querySelectorAll('[data-sc]').forEach((b) => (b.onclick = () => act('score', { id: Number(b.dataset.sc), delta: Number(b.dataset.d) })));
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = P(Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name} из игры?`)) act('kick', { id: pl.id }); }));
+}
+const roleName = (r) => ({ player: 'игрок', host: 'ведущий', spectator: 'зритель' }[r] || '');
+
+function renderScores() {
+  const el = $('#scores');
+  if (!S || S.phase === 'lobby') { el.innerHTML = ''; return; }
+  const c = S.cur;
+  const list = S.players.filter((p) => p.role === 'player');
+  el.innerHTML = list.map((p) => {
+    const cls = [S.chooserId === p.id && ['board', 'cat', 'round'].includes(S.phase) ? 'chooser' : '', c && (c.buzzer === p.id && S.phase === 'answer' || c.solo === p.id) ? 'active' : '', c && c.tried.includes(p.id) && ['buzz', 'answer'].includes(S.phase) ? 'tried' : '', p.online ? '' : 'off'].join(' ');
+    let tag = '';
+    if (S.final && S.final.participants.includes(p.id)) {
+      if (S.phase === 'final_bet') tag = S.final.betsIn.includes(p.id) ? '<span class="tag2" style="background:var(--green);color:#03240f">ставка ✓</span>' : '<span class="tag2" style="background:rgba(255,255,255,.2)">думает…</span>';
+      if (S.phase === 'final_answer') tag = S.final.answersIn.includes(p.id) ? '<span class="tag2" style="background:var(--green);color:#03240f">ответ ✓</span>' : '<span class="tag2" style="background:rgba(255,255,255,.2)">пишет…</span>';
+    }
+    if (S.phase === 'auction' && c && c.bids && c.bids.includes(p.id)) tag = '<span class="tag2" style="background:var(--green);color:#03240f">ставка ✓</span>';
+    return `<div class="sc ${cls}" data-pid="${p.id}"><div class="nm"><span class="dot" style="background:${p.color}"></span> ${esc(p.name)}</div><div class="pt ${p.score < 0 ? 'neg' : ''}">${p.score}</div>${tag}</div>`;
+  }).join('');
+  const spec = S.players.filter((p) => p.role === 'spectator').length;
+  if (spec) el.insertAdjacentHTML('beforeend', `<div class="muted" style="align-self:center">👀 зрителей: ${spec}</div>`);
+}
+
+function boardHtml(clickable) {
+  const b = S.board; if (!b) return '';
+  const cols = Math.max(...b.themes.map((t) => t.cells.length), 1);
+  const rows = b.themes.length;
+  let h = `<div class="board" style="grid-template-columns: minmax(12vw, 1.6fr) repeat(${cols}, 1fr); grid-auto-rows: ${Math.min(10, 60 / rows).toFixed(2)}vh">`;
+  b.themes.forEach((t, ti) => {
+    h += `<div class="th">${esc(t.name)}</div>`;
+    for (let ci = 0; ci < cols; ci++) { const c = t.cells[ci]; h += c ? `<div class="cell ${c.used ? 'used' : ''}" ${clickable && !c.used ? `data-t="${ti}" data-c="${ci}"` : ''}>${c.price}</div>` : '<div class="cell none"></div>'; }
+  });
+  return h + '</div>';
+}
+
+function renderStage() {
+  const key = JSON.stringify([S.phase, S.board, S.cur, S.final, S.players.map((p) => [p.id, p.role, p.name, p.online]), S.settings, S.customCount, S.info && S.info.urls, S.chooserId, S.winners, S.room]);
+  if (key === lastKey) return;
+  lastKey = key;
+  const el = $('#stage'), c = S.cur, st = S.settings;
+  const chooser = P(S.chooserId);
+  $('#hdr').textContent = S.phase === 'lobby' ? 'подключение игроков' : S.phase.startsWith('final') ? 'финал' : S.round ? `раунд ${S.round}` : '';
+  $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  $('#advBtn').style.display = ['round', 'read', 'buzz', 'reveal', 'final_bet', 'final_answer', 'final_reveal'].includes(S.phase) ? '' : 'none';
+  $('#stopBtn').style.display = $('#plBtn').style.display = S.phase === 'lobby' ? 'none' : '';
+
+  if (S.phase === 'lobby') {
+    const base = (S.info && S.info.urls[0]) || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + 'quiz?r=' + S.room;
+    const seg = (k, vals, labels) => `<span class="seg">${vals.map((v, i) => `<button class="${st[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${labels[i]}</button>`).join('')}</span>`;
+    const players = S.players;
+    const nPlay = players.filter((p) => p.role === 'player').length;
+    const ready = st.mode === 'classic' ? st.trio.length === 3 : nPlay >= 1;
+    const hostOk = st.judge === 'auto' || st.hostId;
+    el.innerHTML = `<div class="lobby">
+      <div><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room">код комнаты <b>${esc(S.room)}</b></div></div>
+      <div>
+        <div class="big" style="font-size:2.4em">Добро пожаловать на «Табло»!</div>
+        <p class="muted">Отсканируйте QR‑код телефоном или откройте адрес и введите код комнаты.</p>
+        <div class="plist">${players.map((p) => { const role = p.role === 'host' ? '<span class="rtag host">ведущий</span>' : st.mode === 'classic' ? (st.trio.includes(p.id) ? '<span class="rtag">играет</span>' : '<span class="rtag spec">зритель</span>') : ''; return `<span class="chip ${st.trio.includes(p.id) && st.mode === 'classic' ? 'on' : ''}" data-trio="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} ${role}<span class="x" data-kick="${p.id}">✕</span></span>`; }).join('') || '<span class="muted">Ждём игроков…</span>'}</div>
+        ${st.mode === 'classic' ? `<div class="muted" style="margin-bottom:.6em">Нажмите на имена, чтобы выбрать тройку игроков (${st.trio.length}/3) · <a href="#" id="rndTrio" style="color:var(--gold)">случайная тройка</a></div>` : ''}
+        <div class="settings">
+          <span>Режим</span>${seg('mode', ['party', 'classic'], ['Все играют', 'Классика: трое'])}
+          <span>Проверка ответов</span>${seg('judge', ['host', 'auto'], ['Ведущий', 'Автоматически'])}
+          ${st.judge === 'host' ? `<span>Ведущий</span><span><select id="hostSel"><option value="">— выберите —</option>${players.map((p) => `<option value="${p.id}" ${st.hostId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select> <span class="muted">видит ответы и решает «верно/неверно»</span></span>` : ''}
+          <span>Раундов</span>${seg('rounds', [1, 2, 3], ['1', '2', '3'])}
+          <span>Финал со ставками</span>${seg('final', [true, false], ['да', 'нет'])}
+          <span>Озвучивать вопросы</span>${seg('voice', [true, false], ['да', 'нет'])}
+          <span>Темы</span><span>${seg('builtin', [true, false], ['встроенные + свои', 'только свои'])} <button class="ghost" id="topicsBtn" style="padding:.4em .8em">📝 Свои темы (${S.customCount.themes})</button></span>
+        </div>
+        <button id="startBtn" ${ready && hostOk ? '' : 'disabled'}>Начать игру</button>
+        <span class="muted" style="margin-left:1em">${!hostOk ? 'Выберите ведущего' : !ready ? (st.mode === 'classic' ? 'Выберите троих игроков' : 'Нужен хотя бы один игрок') : ''}</span>
+        <p class="rules">Игрок выбирает тему и стоимость, вопрос появляется на экране. Когда вопрос прочитан, открываются кнопки — кто первым нажмёт на телефоне, тот отвечает. Верно — плюс стоимость, неверно — минус, и кнопки открываются для остальных. Фальстарт до открытия кнопок блокирует на секунду. В каждом раунде прячутся <b>кот в мешке</b> (вопрос отдают другому игроку) и <b>аукцион</b> (кто больше поставит). В <b>финале</b> игроки с плюсом по очереди убирают темы, тайно ставят и пишут ответ на телефоне.</p>
+      </div></div>`;
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = url; }
+    el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { let v = b.dataset.val; v = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v; act('settings', { value: { [b.dataset.set]: v } }); }));
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = (e) => { e.stopPropagation(); act('kick', { id: Number(x.dataset.kick) }); }));
+    if (st.mode === 'classic') el.querySelectorAll('[data-trio]').forEach((x) => (x.onclick = () => act('settings', { value: { toggleTrio: Number(x.dataset.trio) } })));
+    const rt = $('#rndTrio'); if (rt) rt.onclick = (e) => { e.preventDefault(); act('settings', { value: { randomTrio: true } }); };
+    const hs = $('#hostSel'); if (hs) hs.onchange = () => act('settings', { value: { hostId: hs.value ? Number(hs.value) : null } });
+    $('#topicsBtn').onclick = openTopics;
+    $('#startBtn').onclick = () => act('start');
+    return;
+  }
+  if (S.phase === 'round') {
+    el.innerHTML = `<div class="splash">${S.round === 1 ? 'Первый' : S.round === 2 ? 'Второй' : 'Третий'} раунд</div><div class="chips" style="font-size:1.3em">${S.board.themes.map((t) => `<span class="chip">${esc(t.name)}</span>`).join('')}</div><div class="muted" style="font-size:1.2em">Начинает: <b>${esc(chooser ? chooser.name : '')}</b></div>`;
+    return;
+  }
+  if (S.phase === 'board') {
+    el.innerHTML = `<div style="font-size:1.3em">Выбирает <b style="color:var(--gold)">${esc(chooser ? chooser.name : '')}</b> — на телефоне${st.judge === 'host' ? ' (или ведущий)' : ''}</div>${boardHtml(true)}`;
+    el.querySelectorAll('[data-t]').forEach((x) => (x.onclick = () => act('pick', { t: Number(x.dataset.t), c: Number(x.dataset.c) })));
+    return;
+  }
+  if (S.phase === 'cat') {
+    el.innerHTML = `<div class="huge">🐈</div><div class="big">Кот в мешке!</div><div style="font-size:1.4em">Тема «${esc(c.theme)}», ${c.price}</div><div class="muted" style="font-size:1.2em"><b>${esc(chooser ? chooser.name : '')}</b> отдаёт вопрос другому игроку · <span data-live></span></div>`;
+    return;
+  }
+  if (S.phase === 'auction') {
+    el.innerHTML = `<div class="huge">🔨</div><div class="big">Аукцион!</div><div style="font-size:1.4em">Тема «${esc(c.theme)}», от ${c.price}</div><div class="muted" style="font-size:1.2em">Ставки — на телефонах. Можно пойти ва‑банк или спасовать · <span data-live></span></div>`;
+    return;
+  }
+  if (['read', 'buzz', 'answer', 'reveal'].includes(S.phase)) {
+    const buz = c.buzzer ? P(c.buzzer) : null;
+    let status = '', cls = '';
+    if (S.phase === 'read') status = c.solo ? `Отвечает ${esc(P(c.solo) ? P(c.solo).name : '')}` : 'Читаем вопрос… кнопки откроются после чтения';
+    if (S.phase === 'buzz') { status = c.lastWrong ? `${esc(P(c.lastWrong.id) ? P(c.lastWrong.id).name : '')}: ${c.lastWrong.timeout ? 'время вышло' : 'неверно'} −${c.lastWrong.delta}. Кто ещё?` : 'Кнопки открыты — жмите!'; cls = 'open'; }
+    if (S.phase === 'answer') status = `Отвечает <span style="color:${buz ? buz.color : '#fff'}">${esc(buz ? buz.name : '')}</span>${st.judge === 'host' ? ' — вслух' : ''}`;
+    if (S.phase === 'reveal') { const w = c.result && c.result.ok ? P(c.result.id) : null; status = w ? `✓ ${esc(w.name)} +${c.result.delta}` : 'Никто не ответил верно'; cls = w ? '' : 'wrong'; }
+    const tag = c.special === 'cat' ? '🐈 Кот в мешке · ' : c.special === 'auction' ? `🔨 Аукцион${c.bidResult ? ' · ставка ' + c.bidResult.amount : ''} · ` : '';
+    el.innerHTML = `<div class="qcard"><div class="meta">${tag}${esc(c.theme)} · ${c.special === 'auction' && c.bidResult ? c.bidResult.amount : c.price}</div><div class="q">${esc(c.q)}</div>
+      ${S.phase === 'reveal' ? `<div class="ans">${esc(c.answer)}</div>` : ''}</div>
+      <div class="status ${cls}">${status}</div>${['read', 'buzz', 'answer'].includes(S.phase) ? '<div class="tbar"><i id="tb"></i></div>' : ''}`;
+    return;
+  }
+  const f = S.final;
+  if (S.phase === 'final_remove') {
+    const turn = P(f.turn);
+    el.innerHTML = `<div class="splash" style="font-size:4.5em">Финал</div><div>${f.themes.map((t) => `<span class="ftheme ${t.removed ? 'removed' : ''}">${esc(t.name)}</span>`).join('')}</div><div style="font-size:1.4em">Убирает тему: <b style="color:var(--gold)">${esc(turn ? turn.name : '')}</b> · <span data-live></span></div>`;
+    return;
+  }
+  if (S.phase === 'final_bet') {
+    el.innerHTML = `<div class="muted" style="font-size:1.3em">Финальная тема</div><div class="splash" style="font-size:4em">${esc(f.theme)}</div><div style="font-size:1.4em">Участники делают ставки на телефонах · <span data-live></span></div>`;
+    return;
+  }
+  if (S.phase === 'final_answer') {
+    el.innerHTML = `<div class="qcard"><div class="meta">Финал · ${esc(f.theme)}</div><div class="q">${esc(f.q)}</div></div><div class="status">Пишите ответ на телефоне · <span data-live></span></div><div class="tbar"><i id="tb"></i></div>`;
+    return;
+  }
+  if (S.phase === 'final_reveal') {
+    const res = f.results || [];
+    el.innerHTML = `<div class="qcard" style="min-height:auto"><div class="meta">Финал · ${esc(f.theme)}</div><div class="q" style="font-size:2em">${esc(f.q)}</div><div class="ans">${esc(f.answer)}</div></div>
+      <div class="fres">${f.participants.map((id, i) => { const p = P(id); const r = res[i]; if (!r) return `<div class="fcard"><b>${esc(p ? p.name : '')}</b><div class="muted">ждёт…</div></div>`; return `<div class="fcard ${r.ok === null ? 'wait' : r.ok ? 'ok' : 'bad'}"><b>${esc(p ? p.name : '')}</b><div class="a">${r.answer ? esc(r.answer) : '<span class="muted">без ответа</span>'}</div><div>ставка <b>${r.bet}</b> ${r.ok === null ? '<span class="muted">· решает ведущий</span>' : r.ok ? '<b class="ok">✓ +' + r.bet + '</b>' : '<b style="color:var(--red)">✗ −' + r.bet + '</b>'}</div></div>`; }).join('')}</div>`;
+    return;
+  }
+  if (S.phase === 'end') {
+    const list = S.players.filter((p) => p.role === 'player').sort((a, b) => b.score - a.score);
+    el.innerHTML = `<div class="huge">🏆</div><div class="big">${S.winners.length > 1 ? 'Победители' : 'Победитель'}: <span style="color:var(--gold)">${S.winners.map((id) => esc(P(id) ? P(id).name : '')).join(', ')}</span></div>
+      <div class="chips" style="font-size:1.3em">${list.map((p, i) => `<span class="chip ${i === 0 ? 'on' : ''}">${i + 1}. <span class="dot" style="background:${p.color}"></span>${esc(p.name)} — <b>${p.score}</b></span>`).join('')}</div>
+      <div class="row" style="justify-content:center"><button id="again">Сыграть ещё</button><button class="ghost" id="toLobby">Сменить настройки</button></div>`;
+    $('#again').onclick = () => act('start');
+    $('#toLobby').onclick = () => act('lobby');
+  }
+}
+
+function render() { if (!S) return; renderStage(); renderScores(); renderPm(); tick(); }
+function tick() {
+  if (!S) return;
+  document.querySelectorAll('[data-live]').forEach((x) => (x.textContent = left(S.endsAt) + ' с'));
+  const tb = $('#tb');
+  if (tb && S.endsAt) {
+    const total = { read: 0, buzz: S.cur && S.cur.lastWrong ? 5 : 7, answer: S.settings.judge === 'auto' ? 10 : 12, final_answer: 50 }[S.phase] || 10;
+    const l = Math.max(0, (S.endsAt - now()) / 1000);
+    tb.style.width = S.phase === 'read' ? '100%' : Math.min(100, l / total * 100) + '%';
+    tb.style.background = S.phase === 'read' ? 'rgba(255,255,255,.25)' : S.phase === 'buzz' ? 'var(--green)' : 'var(--gold)';
+  }
+}
+setInterval(tick, 250);
+</script>
+</body>
+</html>

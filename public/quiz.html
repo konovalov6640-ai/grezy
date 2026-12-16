@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#060c2e">
+<title>Табло</title>
+<style>
+  :root { --bg: #060c2e; --blue: #1238a8; --blue2: #0b2470; --gold: #ffc93c; --text: #f3f6ff; --muted: #9aa6d6; --line: rgba(160,180,255,.2); --green: #3ee08a; --red: #ff5d6c; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 50% -10%, #23308a 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.2em; background: var(--gold); color: #2a1a00; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button:disabled { opacity: .4; }
+  input[type=text], input[type=number] { width: 100%; font: inherit; font-size: 1.2em; padding: .85em 1em; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  .muted { color: var(--muted); } .center { text-align: center; }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(6,12,46,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #score { font: 900 1.3em var(--mono); color: var(--gold); }
+  #app { padding: 14px 14px calc(env(safe-area-inset-bottom) + 100px); max-width: 560px; margin: 0 auto; }
+  h2 { margin: .3em 0 .4em; font-size: 1.45em; }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 900 3em Georgia, serif; letter-spacing: .2em; color: var(--gold); }
+  .card { background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 16px; padding: 1em; margin: .7em 0; }
+  .buzz { display: block; margin: 4vh auto 2vh; width: min(78vw, 340px); aspect-ratio: 1; border-radius: 50%; font: 900 2.2em system-ui; color: #fff; background: #2b3463; border: 8px solid rgba(255,255,255,.12); box-shadow: inset 0 -12px 0 rgba(0,0,0,.25); touch-action: none; }
+  .buzz.open { background: radial-gradient(circle at 40% 35%, #6dffb0, #12a85a); border-color: #b6ffd6; box-shadow: 0 0 50px rgba(62,224,138,.6), inset 0 -12px 0 rgba(0,0,0,.25); animation: glow .8s ease-in-out infinite; }
+  .buzz.lock { background: #7a1f2a; border-color: var(--red); }
+  .buzz.me { background: radial-gradient(circle at 40% 35%, #ffe08a, #e0a100); color: #2a1a00; }
+  .buzz:active { transform: scale(.97); }
+  @keyframes glow { 50% { box-shadow: 0 0 20px rgba(62,224,138,.3), inset 0 -12px 0 rgba(0,0,0,.25); } }
+  .grid { display: grid; gap: 6px; }
+  .grid .th { font-size: .78em; font-weight: 800; display: flex; align-items: center; padding: .3em .4em; background: var(--blue2); border-radius: 8px; line-height: 1.1; }
+  .grid button { padding: .7em 0; background: linear-gradient(180deg, #1a3fb8, #0c2275); color: var(--gold); font: 900 1em var(--mono); border-radius: 8px; }
+  .grid button.used { visibility: hidden; }
+  .opt { display: block; width: 100%; text-align: left; margin: .5em 0; background: linear-gradient(180deg, #1a3fb8, #0c2275); color: var(--text); font-weight: 700; padding: 1em; font-size: 1.1em; }
+  .vote { display: flex; align-items: center; gap: .7em; width: 100%; text-align: left; margin: .45em 0; background: rgba(255,255,255,.06); color: var(--text); border: 1px solid var(--line); font-weight: 700; padding: .9em 1em; }
+  .bidrow { display: flex; gap: 8px; align-items: center; } .bidrow button { flex: 0 0 auto; }
+  .bidval { flex: 1; text-align: center; font: 900 2em var(--mono); color: var(--gold); }
+  .judge { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 1em; }
+  .judge button { padding: 1.3em 0; font-size: 1.2em; }
+  .judge .ok { background: var(--green); color: #03240f; } .judge .no { background: var(--red); color: #fff; }
+  .reacts { display: flex; gap: 4px; margin: .4em 0 .8em; } .reacts button { flex: 1; font-size: 1.4em; padding: .35em 0; background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+  .ans { font: 800 1.4em Georgia, serif; color: var(--gold); }
+  .q { font: 600 1.25em/1.35 Georgia, serif; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(6,12,46,.96) 30%); }
+  .bottom button { flex: 1; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%); background: #14206b; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+</style>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="muted" id="meRole"></span><span class="grow"></span><span id="score"></span></div>
+<div id="app"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('quiz_room') || '';
+const KEY = () => 'quiz_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('quiz_room', urlRoom); history.replaceState(null, '', '/quiz'); }
+let S = null, es = null, off = 0, lastKey = '', localOpen = 0, lastOpenAt = 0, bid = 0, betVal = 0, draft = '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+const P = (id) => S.players.find((p) => p.id === id);
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
+function buzzv(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/quiz/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return false; } return true; }
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom('');
+  $('#app').innerHTML = `<div class="hero"><div class="logo">ТАБЛО</div><div class="muted">викторина</div></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('quiz_name') || localStorage.getItem('sub_name') || '')}">
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Войти в игру</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/quiz/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; return toast(r.error); }
+    room = r.room; localStorage.setItem('quiz_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('quiz_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/quiz/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('quiz_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (S.phase === 'buzz' && S.cur && S.cur.openAt !== lastOpenAt) { lastOpenAt = S.cur.openAt; localOpen = performance.now(); if (S.me.role === 'player' && !S.cur.tried.includes(S.me.id)) buzzv(40); }
+    if (prev && prev.phase !== S.phase && S.phase === 'answer' && S.cur && S.cur.buzzer === S.me.id) buzzv([80, 50, 80]);
+    render();
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+const reactBar = () => `<div class="reacts">${['🤨', '😱', '👏', '😂', '🔥', '🤯', '💩', '❤️'].map((e) => `<button data-re="${e}">${e}</button>`).join('')}</div>`;
+let lastRe = 0;
+function bindReacts() { document.querySelectorAll('[data-re]').forEach((b) => (b.onclick = () => { const t = Date.now(); if (t - lastRe < 700) return; lastRe = t; buzzv(10); post('/quiz/api/act', { token, room, type: 'react', e: b.dataset.re }); })); }
+function boardGrid() {
+  const b = S.board; if (!b) return '';
+  const cols = Math.max(...b.themes.map((t) => t.cells.length));
+  let h = `<div class="grid" style="grid-template-columns: 1.6fr repeat(${cols}, 1fr)">`;
+  b.themes.forEach((t, ti) => { h += `<div class="th">${esc(t.name)}</div>`; for (let ci = 0; ci < cols; ci++) { const c = t.cells[ci]; h += c ? `<button class="${c.used ? 'used' : ''}" data-t="${ti}" data-c="${ci}">${c.price}</button>` : '<span></span>'; } });
+  return h + '</div>';
+}
+function bindBoard() { document.querySelectorAll('.grid [data-t]').forEach((b) => (b.onclick = () => act('pick', { t: Number(b.dataset.t), c: Number(b.dataset.c) }))); }
+
+function render() {
+  const me = S.me, c = S.cur, f = S.final;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  $('#meRole').textContent = me.role === 'host' ? '· ведущий' : me.role === 'spectator' ? '· зритель' : '';
+  $('#score').textContent = me.role === 'player' && S.phase !== 'lobby' ? me.score : '';
+  const ae = document.activeElement;
+  if (ae && (ae.id === 'finalText' || ae.id === 'betInput')) { tick(); return; }
+  const key = JSON.stringify([S.phase, me, S.board, c, f, S.options, S.auction, S.chooserId, S.players.map((p) => [p.id, p.score, p.role])]);
+  if (key === lastKey) { tick(); return; }
+  lastKey = key;
+  const app = $('#app');
+  setBottom('');
+  const chooser = P(S.chooserId);
+
+  if (S.phase === 'lobby') {
+    app.innerHTML = `<h2>Вы в игре!</h2><p class="muted">${me.role === 'host' ? 'Вы — <b>ведущий</b>: будете видеть правильные ответы и решать «верно / неверно».' : S.settings.mode === 'classic' ? (me.role === 'player' ? 'Вы в тройке игроков!' : 'Режим «Классика»: играют трое, выбранные на главном экране. Остальные — зрители.') : 'Ждём начала. Смотрите на главный экран.'}</p>
+      <div class="card">${S.players.map((p) => `<div><span class="dot" style="background:${p.color}"></span> ${esc(p.name)} <span class="muted">${p.role === 'host' ? '· ведущий' : p.role === 'spectator' ? '· зритель' : ''}</span></div>`).join('')}</div>
+      <button class="ghost" id="leave">Выйти</button>`;
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    return;
+  }
+  if (me.role === 'host') return renderHost(app);
+  if (me.role === 'spectator') {
+    app.innerHTML = reactBar() + `<div class="card center"><div class="muted">Вы — зритель</div>${c && c.q ? `<div class="muted" style="margin-top:.6em">${esc(c.theme)} · ${c.price}</div><div class="q">${esc(c.q)}</div>` : ''}${S.phase === 'reveal' && c ? `<div class="ans">${esc(c.answer)}</div>` : ''}${f && f.q ? `<div class="q">${esc(f.q)}</div>` : ''}</div>` + scoreList();
+    bindReacts(); return;
+  }
+  // ——— игрок ———
+  if (S.phase === 'round') { app.innerHTML = `<div class="center" style="padding-top:10vh"><div style="font:900 2.4em Georgia,serif;color:var(--gold)">Раунд ${S.round}</div><p class="muted">Начинает ${esc(chooser ? chooser.name : '')}</p></div>`; return; }
+  if (S.phase === 'board') {
+    if (S.chooserId === me.id) { app.innerHTML = `<h2>Ваш выбор!</h2><p class="muted">Выберите тему и стоимость.</p>` + boardGrid(); bindBoard(); }
+    else { app.innerHTML = reactBar() + `<div class="center" style="padding-top:6vh"><h2>Выбирает ${esc(chooser ? chooser.name : '')}</h2><p class="muted">Приготовьте палец к кнопке 👆</p></div>` + scoreList(); bindReacts(); }
+    return;
+  }
+  if (S.phase === 'cat') {
+    if (S.chooserId === me.id) {
+      app.innerHTML = `<h2>🐈 Кот в мешке!</h2><p>Тема «${esc(c.theme)}», ${c.price}. Отдайте вопрос другому игроку:</p>` + S.players.filter((p) => p.role === 'player' && p.id !== me.id).map((p) => `<button class="vote" data-give="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('');
+      app.querySelectorAll('[data-give]').forEach((b) => (b.onclick = () => act('catGive', { target: Number(b.dataset.give) })));
+    } else app.innerHTML = `<div class="center" style="padding-top:8vh"><div style="font-size:4em">🐈</div><h2>Кот в мешке!</h2><p class="muted">${esc(chooser ? chooser.name : '')} решает, кому отдать вопрос…</p></div>`;
+    return;
+  }
+  if (S.phase === 'auction') {
+    const a = S.auction;
+    if (a.myBid !== null) { app.innerHTML = `<div class="center" style="padding-top:8vh"><div style="font-size:4em">🔨</div><h2>${a.myBid.amount ? 'Ваша ставка: ' + a.myBid.amount : 'Вы спасовали'}</h2><p class="muted">Ждём остальных…</p></div>`; return; }
+    if (!bid || bid < a.min || bid > a.max) bid = a.min;
+    app.innerHTML = `<h2>🔨 Аукцион</h2><p>Тема «${esc(c.theme)}». Ставка от <b>${a.min}</b> до <b>${a.max}</b>. Кто поставит больше — отвечает один.</p>
+      <div class="bidrow"><button class="ghost" data-bd="-100">−100</button><div class="bidval" id="bidv">${bid}</div><button class="ghost" data-bd="100">+100</button></div>
+      <button style="width:100%;margin-top:12px" id="bidOk">Поставить</button><div style="display:flex;gap:10px;margin-top:10px"><button class="ghost" style="flex:1" id="allin">Ва-банк (${a.max})</button><button class="ghost" style="flex:1" id="pass">Пас</button></div>`;
+    app.querySelectorAll('[data-bd]').forEach((b) => (b.onclick = () => { bid = Math.max(a.min, Math.min(a.max, bid + Number(b.dataset.bd))); $('#bidv').textContent = bid; }));
+    $('#bidOk').onclick = () => act('bid', { amount: bid }); $('#allin').onclick = () => act('bid', { allin: true }); $('#pass').onclick = () => act('bid', { pass: true });
+    return;
+  }
+  if (['read', 'buzz', 'answer', 'reveal'].includes(S.phase)) {
+    const iAnswer = S.phase === 'answer' && c.buzzer === me.id;
+    if (iAnswer) {
+      if (S.options) { app.innerHTML = `<h2>Ваш ответ!</h2><div class="muted">${esc(c.theme)} · ${c.price}</div><div class="q" style="margin:.4em 0 .8em">${esc(c.q)}</div>` + S.options.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join('') + '<div class="center muted" data-live></div>'; app.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => act('answer', { i: Number(b.dataset.i) }))); }
+      else app.innerHTML = `<button class="buzz me">ОТВЕЧАЙТЕ<br>ВСЛУХ!</button><p class="center muted">Ведущий решит, верно ли. <span data-live></span></p>`;
+      return;
+    }
+    if (c.solo && c.solo !== me.id) { app.innerHTML = `<div class="center" style="padding-top:8vh"><h2>Отвечает ${esc(P(c.solo) ? P(c.solo).name : '')}</h2><p class="muted">${c.special === 'cat' ? 'Кот в мешке' : 'Аукцион'} — отвечает только он(а).</p></div>`; return; }
+    if (c.solo === me.id && S.phase === 'read') { app.innerHTML = `<div class="center" style="padding-top:8vh"><h2>Вопрос ваш!</h2><p class="muted">Слушайте вопрос — отвечать будете без кнопки.</p></div>`; return; }
+    if (S.phase === 'reveal') {
+      const ok = c.result && c.result.ok;
+      app.innerHTML = `<div class="center" style="padding-top:5vh"><div class="muted">${esc(c.theme)} · ${c.price}</div><div class="q">${esc(c.q)}</div><p>Ответ:</p><div class="ans">${esc(c.answer)}</div><p>${ok ? `✓ ${esc(P(c.result.id) ? P(c.result.id).name : '')} +${c.result.delta}` : 'Никто не ответил верно'}</p></div>` + reactBar();
+      bindReacts(); return;
+    }
+    const tried = c.tried.includes(me.id);
+    const answering = S.phase === 'answer' ? P(c.buzzer) : null;
+    let cls = '', label = 'ЖДИТЕ…';
+    if (S.phase === 'buzz' && !tried) { cls = 'open'; label = 'ЖМИ!'; }
+    if (tried) label = 'ВЫ УЖЕ<br>ОТВЕЧАЛИ';
+    if (answering) label = esc(answering.name) + '<br><small style="font-size:.5em">отвечает</small>';
+    app.innerHTML = `<div class="center muted">${esc(c.theme)} · ${c.price}</div><button class="buzz ${cls}" id="buzz">${label}</button>
+      <p class="center muted" id="bhint">${S.phase === 'read' ? 'Не жмите раньше времени — фальстарт заблокирует кнопку на секунду' : S.phase === 'buzz' ? 'Кто первым нажмёт — тот отвечает' : ''}</p>`;
+    const bt = $('#buzz');
+    bt.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!S.cur || tried || answering) return;
+      if (S.phase === 'read') { post('/quiz/api/act', { token, room, type: 'buzz', rt: -1 }); bt.className = 'buzz lock'; bt.innerHTML = 'ФАЛЬСТАРТ!'; buzzv([200]); setTimeout(() => { lastKey = ''; render(); }, 1000); return; }
+      if (S.phase !== 'buzz' || now() < (S.me.lockUntil || 0)) return;
+      const rt = Math.round(performance.now() - localOpen);
+      post('/quiz/api/act', { token, room, type: 'buzz', rt });
+      bt.className = 'buzz me'; bt.innerHTML = 'НАЖАТО!'; buzzv(30);
+    });
+    return;
+  }
+  if (S.phase === 'final_remove') {
+    const mine = f.turn === me.id;
+    app.innerHTML = `<h2>Финал</h2>${mine ? '<p><b>Ваш ход:</b> уберите тему, которая вам не нравится.</p>' : `<p class="muted">Убирает ${esc(P(f.turn) ? P(f.turn).name : '')}…</p>`}` +
+      f.themes.map((t, i) => `<button class="vote" ${mine && !t.removed ? `data-rm="${i}"` : 'disabled'} style="${t.removed ? 'text-decoration:line-through;opacity:.4' : ''}">${esc(t.name)}</button>`).join('');
+    app.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => act('remove', { i: Number(b.dataset.rm) })));
+    return;
+  }
+  if (S.phase === 'final_bet') {
+    if (!f.participants.includes(me.id)) { app.innerHTML = `<div class="center" style="padding-top:8vh"><h2>Финал</h2><p class="muted">В финал выходят игроки с положительным счётом. Болейте! </p></div>` + reactBar(); bindReacts(); return; }
+    if (f.myBet !== null) { app.innerHTML = `<div class="center" style="padding-top:8vh"><h2>Ставка принята: ${f.myBet}</h2><p class="muted">Тема: ${esc(f.theme)}</p></div>`; return; }
+    if (!betVal || betVal > me.score) betVal = Math.max(1, Math.round(me.score / 2));
+    app.innerHTML = `<h2>Ваша ставка</h2><p>Тема: <b>${esc(f.theme)}</b>. Можно поставить от 1 до ${me.score}.</p>
+      <input type="range" id="betRange" min="1" max="${me.score}" value="${betVal}" style="width:100%;height:44px;accent-color:var(--gold)"><input type="number" id="betInput" min="1" max="${me.score}" value="${betVal}">
+      <div style="display:flex;gap:10px;margin-top:10px"><button class="ghost" style="flex:1" id="betAll">Всё (${me.score})</button><button style="flex:2" id="betOk">Поставить</button></div>`;
+    const sync = (v) => { betVal = Math.max(1, Math.min(me.score, Math.round(Number(v) || 1))); $('#betRange').value = betVal; $('#betInput').value = betVal; };
+    $('#betRange').oninput = (e) => sync(e.target.value); $('#betInput').onchange = (e) => sync(e.target.value);
+    $('#betAll').onclick = () => sync(me.score); $('#betOk').onclick = () => { sync($('#betInput').value); act('bet', { amount: betVal }); };
+    return;
+  }
+  if (S.phase === 'final_answer') {
+    if (!f.participants.includes(me.id)) { app.innerHTML = `<div class="card"><div class="muted">Финал · ${esc(f.theme)}</div><div class="q">${esc(f.q)}</div></div>` + reactBar(); bindReacts(); return; }
+    if (f.myAnswer !== null) { app.innerHTML = `<div class="center" style="padding-top:8vh"><h2>Ответ принят</h2><p class="ans">${esc(f.myAnswer || '—')}</p><p class="muted">Ставка: ${f.myBet}</p></div>`; return; }
+    app.innerHTML = `<div class="muted">Финал · ${esc(f.theme)} · ставка ${f.myBet}</div><div class="q" style="margin:.4em 0 1em">${esc(f.q)}</div>` +
+      (S.options ? S.options.map((o, i) => `<button class="opt" data-fi="${i}">${esc(o)}</button>`).join('') : `<input type="text" id="finalText" maxlength="120" placeholder="Ваш ответ" value="${esc(draft)}"><button style="width:100%;margin-top:10px" id="finalOk">Отправить ответ</button>`) + '<p class="center muted" data-live></p>';
+    app.querySelectorAll('[data-fi]').forEach((b) => (b.onclick = () => act('finalAnswer', { i: Number(b.dataset.fi) })));
+    const fo = $('#finalOk'); if (fo) { $('#finalText').oninput = (e) => { draft = e.target.value; }; fo.onclick = () => { act('finalAnswer', { text: $('#finalText').value }); $('#finalText').blur(); }; }
+    return;
+  }
+  if (S.phase === 'final_reveal') { app.innerHTML = `<div class="card center"><div class="muted">Правильный ответ</div><div class="ans">${esc(f.answer)}</div></div>` + scoreList() + reactBar(); bindReacts(); return; }
+  if (S.phase === 'end') {
+    const win = S.winners.includes(me.id);
+    app.innerHTML = `<div class="center" style="padding-top:5vh"><div style="font-size:4em">${win ? '🏆' : '🎉'}</div><h2>${win ? 'Вы победили!' : 'Игра окончена'}</h2><p>Ваш счёт: <b style="color:var(--gold)">${me.score}</b></p></div>` + scoreList() + reactBar();
+    bindReacts();
+    if (me.isAdmin) { setBottom('<button id="again">Сыграть ещё</button>'); $('#again').onclick = () => act('start'); }
+  }
+}
+function scoreList() {
+  const list = S.players.filter((p) => p.role === 'player').sort((a, b) => b.score - a.score);
+  return `<div class="card">${list.map((p, i) => `<div>${i + 1}. <span class="dot" style="background:${p.color}"></span> ${esc(p.name)} — <b style="color:var(--gold)">${p.score}</b></div>`).join('')}</div>`;
+}
+
+// ——— пульт ведущего ———
+function renderHost(app) {
+  const c = S.cur, f = S.final;
+  const chooser = P(S.chooserId);
+  let h = '';
+  if (S.phase === 'round') h = `<h2>Раунд ${S.round}</h2><p class="muted">Начинает ${esc(chooser ? chooser.name : '')}.</p>`;
+  else if (S.phase === 'board') { h = `<h2>Выбирает ${esc(chooser ? chooser.name : '')}</h2><p class="muted">Если игрок замешкался, можно выбрать за него:</p>` + boardGrid(); }
+  else if (S.phase === 'cat') h = `<h2>🐈 Кот в мешке</h2><p>${esc(chooser ? chooser.name : '')} отдаёт вопрос.</p><div class="card"><div class="q">${esc(c.q)}</div><div class="ans">${esc(c.answer)}</div></div>` + S.players.filter((p) => p.role === 'player' && p.id !== S.chooserId).map((p) => `<button class="vote" data-give="${p.id}">Отдать: ${esc(p.name)}</button>`).join('');
+  else if (S.phase === 'auction') h = `<h2>🔨 Аукцион</h2><p class="muted">Игроки делают ставки.</p><div class="card"><div class="q">${esc(c.q)}</div><div class="ans">${esc(c.answer)}</div></div>`;
+  else if (c && ['read', 'buzz', 'answer', 'reveal'].includes(S.phase)) {
+    const buz = P(c.buzzer);
+    h = `<div class="muted">${esc(c.theme)} · ${c.bidResult ? c.bidResult.amount : c.price}${c.special ? ' · ' + (c.special === 'cat' ? 'кот в мешке' : 'аукцион') : ''}</div><div class="card"><div class="q">${esc(c.q)}</div><div style="margin-top:.6em" class="muted">Ответ:</div><div class="ans">${esc(c.answer)}</div></div>`;
+    if (S.phase === 'read') h += `<p class="center muted">Читаем вопрос… кнопки откроются автоматически.</p>`;
+    if (S.phase === 'buzz') h += `<p class="center" style="color:var(--green);font-weight:800">Кнопки открыты · <span data-live></span></p>`;
+    if (S.phase === 'answer') h += `<h2 class="center">Отвечает <span style="color:${buz ? buz.color : '#fff'}">${esc(buz ? buz.name : '')}</span></h2><div class="judge"><button class="ok" id="jOk">✓ Верно</button><button class="no" id="jNo">✗ Неверно</button></div><p class="center muted" data-live></p>`;
+    if (S.phase === 'reveal') h += `<p class="center">${c.result && c.result.ok ? '✓ Засчитано' : 'Никто не ответил верно'}</p>`;
+  } else if (S.phase === 'final_remove') h = `<h2>Финал: убираем темы</h2><p class="muted">Убирает ${esc(P(f.turn) ? P(f.turn).name : '')}.</p>` + f.themes.map((t) => `<div style="${t.removed ? 'text-decoration:line-through;opacity:.4' : ''}">${esc(t.name)}</div>`).join('');
+  else if (S.phase === 'final_bet') h = `<h2>Финал: ставки</h2><p>Тема: ${esc(f.theme)}</p><p class="muted">Ставки сделали: ${f.betsIn.length} из ${f.participants.length}</p>`;
+  else if (S.phase === 'final_answer') h = `<h2>Финал</h2><div class="card"><div class="q">${esc(f.q)}</div><div class="ans">${esc(f.answer)}</div></div><p class="muted">Ответили: ${f.answersIn.length} из ${f.participants.length}</p>`;
+  else if (S.phase === 'final_reveal') {
+    const r = f.results && f.results[f.revealIdx];
+    h = `<h2>Финал: проверка</h2><div class="card"><div class="muted">Правильный ответ</div><div class="ans">${esc(f.answer)}</div></div>`;
+    if (r) h += `<div class="card"><b>${esc(P(r.id) ? P(r.id).name : '')}</b> (ставка ${r.bet}) ответил(а):<div class="ans" style="color:var(--text)">${esc(r.answer || '—')}</div></div>` + (r.ok === null ? '<div class="judge"><button class="ok" id="jOk">✓ Засчитать</button><button class="no" id="jNo">✗ Не засчитывать</button></div>' : `<p class="center">${r.ok ? '✓ засчитано' : '✗ не засчитано'}</p>`);
+  } else if (S.phase === 'end') { h = `<h2>Игра окончена</h2>` + scoreList(); setBottom('<button id="again">Сыграть ещё</button>'); }
+  app.innerHTML = h + (S.phase !== 'end' ? scoreList() : '');
+  bindBoard();
+  app.querySelectorAll('[data-give]').forEach((b) => (b.onclick = () => act('catGive', { target: Number(b.dataset.give) })));
+  const ok = $('#jOk'), no = $('#jNo');
+  if (ok) ok.onclick = () => act('judge', { ok: true });
+  if (no) no.onclick = () => act('judge', { ok: false });
+  const ag = $('#again'); if (ag) ag.onclick = () => act('start');
+  if (['round', 'read', 'buzz', 'reveal', 'final_bet', 'final_answer'].includes(S.phase)) { setBottom('<button class="ghost" id="adv">Дальше ⏭</button>'); $('#adv').onclick = () => act('advance'); }
+}
+
+function tick() { if (!S) return; document.querySelectorAll('[data-live]').forEach((x) => (x.textContent = left(S.endsAt) + ' с')); }
+setInterval(tick, 300);
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1a0f2b">
+<title>Испорченный телефон</title>
+<style>
+  :root { --bg: #1a0f2b; --card: #fffaf0; --ink: #23182f; --accent: #ff6b6b; --yellow: #ffd166; --mint: #06d6a0; --text: #fdf6ff; --muted: #b9a7cc; --line: rgba(255,255,255,.15);
+    --fun: "Marker Felt", "Comic Sans MS", "Chalkboard SE", "Segoe Print", cursive; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 20% -10%, #5a2a6e 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.2em; background: var(--yellow); color: #2b1a00; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button:disabled { opacity: .4; }
+  input[type=text] { width: 100%; font: inherit; font-size: 1.2em; padding: .85em 1em; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  input[type=text]:focus { border-color: var(--yellow); }
+  .muted { color: var(--muted); } .center { text-align: center; }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(26,15,43,.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #clock { font: 800 1.2em var(--mono); } #clock.low { color: var(--accent); }
+  #app { padding: 12px 12px calc(env(safe-area-inset-bottom) + 100px); max-width: 640px; margin: 0 auto; }
+  h2 { margin: .3em 0 .4em; font: 700 1.6em var(--fun); }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 700 2.4em var(--fun); color: var(--yellow); transform: rotate(-2deg); }
+  .card { background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 16px; padding: 1em; margin: .7em 0; }
+  .paper { background: var(--card); color: var(--ink); border-radius: 14px; padding: .8em; }
+  .paper .txt { font: 700 1.6em/1.2 var(--fun); text-align: center; padding: .3em; }
+  .paper img { width: 100%; height: auto; display: block; border-radius: 8px; }
+  .sugg { display: flex; flex-wrap: wrap; gap: 6px; margin: .6em 0; }
+  .sugg button { background: rgba(255,255,255,.08); color: var(--text); border: 1px solid var(--line); font-weight: 600; padding: .5em .8em; font-size: .9em; }
+  /* рисовалка */
+  .canvasWrap { background: #fff; border-radius: 14px; overflow: hidden; touch-action: none; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  canvas { width: 100%; height: auto; display: block; touch-action: none; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); padding: 0; }
+  .sw.on { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 2px var(--yellow); }
+  .sz { width: 40px; height: 40px; border-radius: 10px; background: rgba(255,255,255,.08); border: 1px solid var(--line); padding: 0; display: grid; place-items: center; }
+  .sz.on { border-color: var(--yellow); background: rgba(255,209,102,.2); }
+  .sz i { display: block; border-radius: 50%; background: #fff; }
+  .tb { padding: .5em .7em; background: rgba(255,255,255,.08); color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  .tb.on { border-color: var(--yellow); background: rgba(255,209,102,.2); }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(26,15,43,.96) 30%); }
+  .bottom button { flex: 1; font-size: 1.1em; }
+  .like { font-size: 1.4em; padding: .6em 1em; background: rgba(255,255,255,.08); color: var(--text); border: 1px solid var(--line); }
+  .like.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .reacts { display: flex; gap: 4px; margin: .6em 0; } .reacts button { flex: 1; font-size: 1.4em; padding: .35em 0; background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+  .chips { display: flex; flex-wrap: wrap; gap: .4em; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); font-size: .9em; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%); background: #3a2257; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+</style>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="grow"></span><span id="clock"></span></div>
+<div id="app"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('draw_room') || '';
+const KEY = () => 'draw_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('draw_room', urlRoom); history.replaceState(null, '', '/draw'); }
+let S = null, es = null, off = 0, lastKey = '', sending = false, draft = '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
+function vib(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/draw/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return false; } return true; }
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom('');
+  $('#app').innerHTML = `<div class="hero"><div class="logo">📞 Испорченный телефон</div><div class="muted">пишем · рисуем · угадываем</div></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('draw_name') || localStorage.getItem('quiz_name') || '')}">
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Войти в игру</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/draw/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; return toast(r.error); }
+    room = r.room; localStorage.setItem('draw_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('draw_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/draw/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('draw_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (prev && S.phase === 'play' && (prev.step !== S.step || prev.phase !== 'play')) { vib([60, 40, 60]); draft = ''; }
+    render();
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+const paper = (it) => it ? `<div class="paper">${it.kind === 'img' ? `<img src="${it.img}" alt="">` : `<div class="txt">${esc(it.text)}</div>`}</div>` : '';
+const reactBar = () => `<div class="reacts">${(S.reactions || []).map((e) => `<button data-re="${e}">${e}</button>`).join('')}</div>`;
+let lastRe = 0;
+function bindReacts() { document.querySelectorAll('[data-re]').forEach((b) => (b.onclick = () => { const t = Date.now(); if (t - lastRe < 600) return; lastRe = t; vib(10); post('/draw/api/act', { token, room, type: 'react', e: b.dataset.re }); })); }
+
+function render() {
+  const me = S.me, t = S.task;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  // во время рисования/печати не перерисовываем рабочую область — только статус
+  const key = JSON.stringify([S.phase, S.step, t && [t.kind, t.done, t.prev && t.prev.key], S.reveal && [S.reveal.chain, S.reveal.item, S.reveal.myLike, S.reveal.items.map((x) => x.likes)], S.results, S.phase === 'lobby' ? S.players : 0]);
+  updateWaiting();
+  if (key === lastKey) return tick();
+  lastKey = key;
+  const app = $('#app');
+  setBottom('');
+
+  if (S.phase === 'lobby') {
+    app.innerHTML = `<h2>Вы в игре!</h2><p class="muted">Ждём остальных. Когда соберутся все (от 3 человек), нажмите «Начать» здесь или на главном экране.</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <p class="muted" style="margin-top:1em">Совет: держите телефон вертикально — так удобнее рисовать.</p><button class="ghost" id="leave">Выйти</button>`;
+    setBottom(`<button id="start" ${S.players.length < 3 ? 'disabled' : ''}>${S.players.length < 3 ? `Ждём игроков (${S.players.length}/3)` : 'Начать'}</button>`);
+    $('#start').onclick = () => act('start');
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    return;
+  }
+  if (S.phase === 'play') {
+    if (!t) { app.innerHTML = `<div class="center" style="padding-top:10vh"><h2>Идёт игра</h2><p class="muted">Вы присоединитесь в следующем круге.</p></div>`; return; }
+    if (t.done) { app.innerHTML = `<div class="center" style="padding-top:8vh"><div style="font-size:4em">✅</div><h2>Готово!</h2><p class="muted">Ждём остальных:</p><div class="chips" id="waiting" style="justify-content:center"></div></div>`; updateWaiting(); return; }
+    if (t.kind === 'write') {
+      app.innerHTML = `<h2>✍️ Придумайте фразу</h2><p class="muted">Её будут рисовать — чем смешнее, тем лучше.</p>
+        <input type="text" id="txt" maxlength="100" placeholder="Например: кот-космонавт ест борщ" value="${esc(draft)}" enterkeyhint="send">
+        <div class="sugg">${(t.suggest || []).map((x) => `<button data-sg="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+      app.querySelectorAll('[data-sg]').forEach((b) => (b.onclick = () => { $('#txt').value = b.dataset.sg; draft = b.dataset.sg; }));
+      $('#txt').oninput = (e) => { draft = e.target.value; };
+      $('#txt').onkeydown = (e) => { if (e.key === 'Enter') submitText(); };
+      setBottom('<button id="send">Отправить</button>'); $('#send').onclick = () => submitText();
+      return;
+    }
+    if (t.kind === 'guess') {
+      app.innerHTML = `<h2>🤔 Что здесь нарисовано?</h2>${paper(t.prev)}<div style="height:10px"></div>
+        <input type="text" id="txt" maxlength="100" placeholder="Это…" value="${esc(draft)}" enterkeyhint="send">`;
+      $('#txt').oninput = (e) => { draft = e.target.value; };
+      $('#txt').onkeydown = (e) => { if (e.key === 'Enter') submitText(); };
+      setBottom('<button id="send">Отправить</button>'); $('#send').onclick = () => submitText();
+      return;
+    }
+    if (t.kind === 'draw') {
+      app.innerHTML = `<div class="paper" style="margin-bottom:8px"><div class="muted" style="font-size:.8em;color:#6b5a7a">Нарисуйте:</div><div class="txt" style="font-size:1.4em">${esc(t.prev ? t.prev.text : '')}</div></div>
+        <div class="canvasWrap"><canvas id="cv" width="800" height="600"></canvas></div>
+        <div class="tools" id="tools"></div><p class="muted center" style="font-size:.85em;margin:.2em">Буквы и цифры писать нельзя 😉 Рисунок отправится сам, когда выйдет время.</p>`;
+      setupCanvas();
+      setBottom('<button id="send">Готово — отправить</button>'); $('#send').onclick = () => submitDrawing(false);
+      return;
+    }
+  }
+  if (S.phase === 'reveal') {
+    const r = S.reveal, cur = r.items[r.items.length - 1];
+    const mine = cur && cur.by === me.id;
+    app.innerHTML = `<h2>Цепочка ${esc(r.ownerName)}</h2><div class="muted">шаг ${r.item + 1} из ${r.total} · ${cur ? (cur.kind === 'img' ? 'рисует ' : 'пишет ') + esc(cur.byName) : ''}</div><div style="height:8px"></div>${paper(cur)}
+      <div style="display:flex;gap:10px;margin-top:10px;align-items:center">${mine ? '<span class="muted">Это ваш шаг</span>' : `<button class="like ${r.myLike ? 'on' : ''}" id="like">${r.myLike ? '❤️' : '🤍'} ${cur && cur.likes ? cur.likes : ''}</button><span class="muted">поставьте сердечко, если понравилось</span>`}</div>` + reactBar();
+    const lk = $('#like'); if (lk) lk.onclick = () => { vib(15); act('like'); };
+    bindReacts();
+    if (r.owner === me.id || me.isAdmin) { const isLast = r.item >= r.total - 1; setBottom(`<button id="nx">${isLast ? (r.last ? '🏁 К итогам' : 'Следующая цепочка ▶') : 'Дальше ▶'}</button>`); $('#nx').onclick = () => act('next'); }
+    return;
+  }
+  if (S.phase === 'end') {
+    const res = S.results || {};
+    app.innerHTML = `<div class="center" style="padding-top:4vh"><div style="font-size:4em">🎉</div><h2>Вот это было весело!</h2>${res.artist ? `<p>🏆 Художник вечера: <b style="color:var(--yellow)">${esc(res.artist.name)}</b>${res.artist.name === me.name ? ' — это вы!' : ''}</p>` : ''}</div>` + reactBar();
+    bindReacts();
+    if (me.isAdmin) { setBottom('<button id="again">Ещё круг</button>'); $('#again').onclick = () => act('start'); }
+  }
+}
+function updateWaiting() {
+  const w = $('#waiting'); if (!w || !S) return;
+  const rest = S.players.filter((p) => p.inGame && !p.done);
+  w.innerHTML = rest.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('') || '<span class="muted">все готовы!</span>';
+}
+async function submitText(auto) {
+  if (sending || !S.task || S.task.done) return;
+  const v = ($('#txt') ? $('#txt').value : draft).trim();
+  if (!v && !auto) return toast(S.task.kind === 'write' ? 'Напишите фразу или выберите подсказку' : 'Напишите, что вы видите');
+  sending = true;
+  const ok = await act('submit', { text: v || (S.task.kind === 'guess' ? '🤷' : '') });
+  sending = false;
+  if (ok) { vib(30); draft = ''; }
+}
+
+// ——— рисовалка ———
+const PALETTE = ['#111111', '#e63946', '#f4a261', '#ffd60a', '#2a9d8f', '#06d6a0', '#1d4ed8', '#8b5cf6', '#ff69b4', '#8d5524', '#9ca3af'];
+const SIZES = [5, 12, 26];
+let cv = null, ctx = null, strokes = [], curStroke = null, color = PALETTE[0], size = SIZES[1], eraser = false;
+function setupCanvas() {
+  cv = $('#cv'); ctx = cv.getContext('2d'); strokes = []; curStroke = null; eraser = false;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  redraw(); drawTools();
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); curStroke = { c: eraser ? '#ffffff' : color, s: eraser ? size * 2 : size, pts: [pos(e)] }; strokes.push(curStroke); drawStroke(curStroke, true); });
+  cv.addEventListener('pointermove', (e) => { if (!curStroke) return; e.preventDefault(); const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of evs) curStroke.pts.push(pos(ev)); drawStroke(curStroke, true); });
+  const end = () => { curStroke = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+}
+function drawTools() {
+  const t = $('#tools'); if (!t) return;
+  t.innerHTML = PALETTE.map((c) => `<button class="sw ${!eraser && c === color ? 'on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('') +
+    SIZES.map((s) => `<button class="sz ${s === size ? 'on' : ''}" data-s="${s}"><i style="width:${Math.max(4, s * .7)}px;height:${Math.max(4, s * .7)}px"></i></button>`).join('') +
+    `<button class="tb ${eraser ? 'on' : ''}" id="er">🧽</button><button class="tb" id="un">↶</button><button class="tb" id="cl">🗑</button>`;
+  t.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { color = b.dataset.c; eraser = false; drawTools(); }));
+  t.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { size = Number(b.dataset.s); drawTools(); }));
+  $('#er').onclick = () => { eraser = !eraser; drawTools(); };
+  $('#un').onclick = () => { strokes.pop(); redraw(); };
+  $('#cl').onclick = () => { if (!strokes.length || confirm('Стереть весь рисунок?')) { strokes = []; redraw(); } };
+}
+function drawStroke(st, lastOnly) {
+  const p = st.pts;
+  ctx.strokeStyle = st.c; ctx.fillStyle = st.c; ctx.lineWidth = st.s;
+  if (p.length === 1) { ctx.beginPath(); ctx.arc(p[0][0], p[0][1], st.s / 2, 0, Math.PI * 2); ctx.fill(); return; }
+  const from = lastOnly ? Math.max(1, p.length - 3) : 1;
+  ctx.beginPath();
+  ctx.moveTo((p[from - 1][0] + (p[from - 2] || p[from - 1])[0]) / 2, (p[from - 1][1] + (p[from - 2] || p[from - 1])[1]) / 2);
+  for (let i = from; i < p.length; i++) { const mx = (p[i - 1][0] + p[i][0]) / 2, my = (p[i - 1][1] + p[i][1]) / 2; ctx.quadraticCurveTo(p[i - 1][0], p[i - 1][1], mx, my); }
+  ctx.lineTo(p[p.length - 1][0], p[p.length - 1][1]);
+  ctx.stroke();
+}
+function redraw() { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); for (const s of strokes) drawStroke(s, false); }
+async function submitDrawing(auto) {
+  if (sending || !S.task || S.task.done || !cv) return;
+  if (!auto && !strokes.length && !confirm('Отправить пустой рисунок?')) return;
+  sending = true;
+  let data = cv.toDataURL('image/png');
+  if (data.length > 560000) data = cv.toDataURL('image/jpeg', 0.8);
+  const ok = await act('submit', { img: data, blank: !strokes.length });
+  sending = false;
+  if (ok) vib(30);
+}
+
+function tick() {
+  if (!S) return;
+  const c = $('#clock');
+  if (S.phase === 'play' && S.endsAt) {
+    const l = left(S.endsAt); c.textContent = Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0'); c.className = l <= 10 ? 'low' : '';
+    // время вышло — отправляем то, что есть
+    if (S.task && !S.task.done && !sending && now() > S.endsAt - 1200) { if (S.task.kind === 'draw') submitDrawing(true); else submitText(true); }
+  } else c.textContent = '';
+}
+setInterval(tick, 300);
+connect();
+</script>
+</body>
+</html>

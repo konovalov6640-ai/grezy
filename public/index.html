@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/style.css">
 <style>
   body { min-height: 100dvh; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 6vh 20px 40px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 6vh 20px 40px; }
   h1 { font-size: clamp(30px, 5vw, 52px); margin: 0 0 .2em; color: var(--gold); }
   .lead { color: var(--muted); margin: 0 0 2.2em; font-size: 1.05em; }
   .join { display: flex; gap: 10px; max-width: 520px; margin-bottom: 3em; }
@@ -16,7 +16,7 @@
   .join input:focus { border-color: var(--gold); }
   .join button { font-size: 1.1em; }
   h2 { font-size: 1.1em; color: var(--muted); font-family: var(--sans); font-weight: 600; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 1em; }
-  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
   .game { display: block; text-decoration: none; color: var(--text); border-radius: 22px; padding: 26px; border: 1px solid var(--line); position: relative; overflow: hidden; min-height: 210px; transition: transform .15s, border-color .15s; }
   .game:hover { transform: translateY(-3px); border-color: rgba(255,255,255,.35); }
   .game h3 { font-family: var(--serif); font-size: 2em; margin: 0 0 .3em; font-weight: 600; }
@@ -24,6 +24,8 @@
   .game .go { display: inline-block; background: rgba(255,255,255,.14); padding: .55em 1em; border-radius: 12px; font-weight: 600; }
   .g1 { background: radial-gradient(500px 300px at 100% 0%, #6b3fa0 0%, transparent 70%), #1d1738; }
   .g2 { background: radial-gradient(500px 300px at 100% 0%, #0f6e8c 0%, transparent 70%), linear-gradient(180deg, #0b2a3d, #061521); }
+  .g3 { background: radial-gradient(500px 300px at 100% 0%, #b8860b 0%, transparent 70%), linear-gradient(180deg, #0d1b5e, #060c2e); }
+  .g4 { background: radial-gradient(500px 300px at 100% 0%, #e76f51 0%, transparent 70%), linear-gradient(180deg, #3b1d4a, #1a0f2b); }
   .meta { font-size: .9em; color: var(--muted); margin-top: .8em; }
 </style>
 </head>
@@ -42,6 +44,8 @@
   <div class="games">
     <a class="game g1" href="/tv"><h3>Грёзы</h3><p>Игра на ассоциации. Ведущий загадывает карту, остальные подкладывают похожие и угадывают, какая из них ведущего.</p><span class="go">Открыть поле →</span><div class="meta">3–8 игроков · 30–60 минут</div></a>
     <a class="game g2" href="/sub/tv"><h3>Глубина</h3><p>Атомная подводная лодка, задания экипажа и шпионы на борту. Чините аварии, ищите диверсантов и выпускайте подозреваемых через торпедный аппарат.</p><span class="go">Открыть поле →</span><div class="meta">4–15 игроков · 15–30 минут</div></a>
+    <a class="game g3" href="/quiz/tv"><h3>Табло</h3><p>Викторина с табло тем и стоимостей: кнопки на телефонах, кот в мешке, аукцион и финал со ставками. Можно загружать свои темы.</p><span class="go">Открыть поле →</span><div class="meta">2–16 игроков · 30–50 минут</div></a>
+    <a class="game g4" href="/draw/tv"><h3>Испорченный телефон</h3><p>Каждый пишет фразу, следующий её рисует, следующий угадывает по рисунку — и так по кругу. В конце смотрим, во что превратились фразы.</p><span class="go">Открыть поле →</span><div class="meta">3–16 игроков · 15–25 минут</div></a>
   </div>
 </div>
 <script>

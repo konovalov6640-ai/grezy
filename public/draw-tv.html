@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Испорченный телефон — главный экран</title>
+<script src="/qrcode.js"></script>
+<style>
+  :root { --bg: #1a0f2b; --card: #fffaf0; --ink: #23182f; --accent: #ff6b6b; --yellow: #ffd166; --mint: #06d6a0; --text: #fdf6ff; --muted: #b9a7cc; --line: rgba(255,255,255,.15);
+    --fun: "Marker Felt", "Comic Sans MS", "Chalkboard SE", "Segoe Print", cursive; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(1100px 700px at 15% -10%, #5a2a6e 0%, transparent 60%), radial-gradient(900px 600px at 100% 110%, #6e2a3a 0%, transparent 60%), var(--bg); color: var(--text); font-family: var(--sans); font-size: clamp(13px, 1.05vw, 24px); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .7em 1.2em; background: var(--yellow); color: #2b1a00; font-weight: 800; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.pink { background: var(--accent); color: #fff; }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: .85em; height: .85em; border-radius: 50%; vertical-align: -.08em; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 1.4vh 1.6vw; gap: 1.2vh; }
+  header { display: flex; align-items: center; gap: 1em; position: relative; z-index: 20; }
+  header button { padding: .4em .8em; font-size: .85em; }
+  .logo { font: 700 1.6em var(--fun); color: var(--yellow); transform: rotate(-2deg); }
+  .grow { flex: 1; } .tag { color: var(--muted); font-family: var(--mono); }
+  #stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; text-align: center; position: relative; }
+  .big { font: 700 3em var(--fun); line-height: 1.1; }
+  .huge { font-size: 6em; line-height: 1; animation: wob 2.4s ease-in-out infinite; }
+  @keyframes wob { 0%,100% { transform: rotate(-6deg) } 50% { transform: rotate(6deg) scale(1.05) } }
+  .timer { font: 800 3.4em var(--mono); }
+  .timer.low { color: var(--accent); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .4 } }
+  .chips { display: flex; flex-wrap: wrap; gap: .6em; justify-content: center; max-width: 90%; }
+  .chip { display: inline-flex; align-items: center; gap: .4em; padding: .4em .9em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); font-size: 1.1em; }
+  .chip.done { border-color: var(--mint); background: rgba(6,214,160,.12); }
+  .chip.off { opacity: .45; }
+  .steps { display: flex; gap: .4em; } .steps i { width: 2.4em; height: .5em; border-radius: 4px; background: rgba(255,255,255,.15); } .steps i.on { background: var(--yellow); } .steps i.cur { background: var(--accent); }
+  /* альбом */
+  .album { display: grid; grid-template-columns: 1fr 2.2fr; gap: 2.5vw; width: 100%; max-width: 1500px; align-items: center; flex: 1; min-height: 0; }
+  .album > div { min-height: 0; max-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+  .prev { opacity: .75; transform: rotate(-2deg); }
+  .item { background: var(--card); color: var(--ink); border-radius: 18px; padding: 1.2vw; box-shadow: 0 14px 40px rgba(0,0,0,.45); position: relative; animation: pop .45s cubic-bezier(.3,1.5,.5,1) both; }
+  .item .by { font-weight: 800; color: #6b5a7a; margin-bottom: .5em; text-align: left; font-size: .95em; }
+  .item .txt { font: 700 2.6em/1.2 var(--fun); padding: .4em .2em; }
+  .item img { width: 100%; height: auto; max-height: 50vh; object-fit: contain; border-radius: 10px; background: #fff; display: block; }
+  .item.small .txt { font-size: 1.5em; } .item.small img { max-height: 30vh; }
+  .item .likes { position: absolute; right: .8em; bottom: .6em; font-weight: 800; color: var(--accent); font-size: 1.2em; }
+  .item.skip { opacity: .7; } .item.skip .txt { font-style: italic; }
+  @keyframes pop { from { transform: scale(.7) rotate(-4deg); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+  .arrow { font-size: 3em; color: var(--yellow); }
+  .strip { display: flex; gap: 1vw; flex-wrap: wrap; justify-content: center; align-items: center; max-width: 96vw; padding: .5em; flex: 1; min-height: 0; align-content: center; }
+  .strip .arrow2 { font-size: 2em; color: var(--yellow); }
+  .strip .item.first { box-shadow: 0 0 0 4px var(--mint), 0 14px 40px rgba(0,0,0,.45); } .strip .item.lastone { box-shadow: 0 0 0 4px var(--accent), 0 14px 40px rgba(0,0,0,.45); }
+  .strip .item { flex: 0 0 auto; width: var(--w, 14vw); padding: .6vw; animation: pop .4s ease both; }
+  .strip .item .txt { font-size: 1.15em; padding: .2em; } .strip .item img { max-height: var(--ih, 22vh); } .strip .item .by { font-size: .75em; }
+  .controls { display: flex; gap: 1em; justify-content: center; }
+  .top3 { display: flex; gap: 2vw; justify-content: center; align-items: flex-end; }
+  .top3 .item { width: 22vw; }
+  .medal { font-size: 2.4em; }
+  /* лобби */
+  .lobby { display: grid; grid-template-columns: auto 1fr; gap: 4vw; align-items: center; text-align: left; width: 100%; max-width: 1500px; }
+  .qr { background: #fff; padding: 1vw; border-radius: 18px; width: min(34vh, 24vw); transform: rotate(-2deg); }
+  .qr svg { width: 100%; height: auto; display: block; }
+  .url { font: 700 1.25em var(--mono); color: var(--yellow); text-align: center; margin-top: .6em; word-break: break-all; }
+  .room { text-align: center; color: var(--muted); } .room b { font: 900 1.9em var(--mono); color: var(--text); letter-spacing: .2em; margin-left: .3em; }
+  .settings { display: grid; grid-template-columns: auto auto; gap: .6em 1.2em; align-items: center; justify-content: start; margin: 1em 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--text); border-radius: 0; padding: .45em .9em; font-weight: 600; }
+  .seg button.on { background: var(--yellow); color: #2b1a00; }
+  .rules { color: var(--muted); line-height: 1.5; max-width: 52em; }
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(10,5,20,.9); display: none; align-items: center; justify-content: center; }
+  .modal.on { display: flex; }
+  .modal .box { background: #2a1840; border: 1px solid var(--line); border-radius: 20px; padding: 1.3em 1.6em; min-width: 40vw; max-height: 80vh; overflow: auto; }
+  .prow { display: flex; align-items: center; gap: .7em; padding: .45em 0; border-bottom: 1px solid var(--line); }
+  #reacts { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+  .fl { position: absolute; font-size: 3.2em; animation: floatup 2.6s ease-out forwards; text-align: center; }
+  .fl small { display: block; font-size: .28em; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000; }
+  @keyframes floatup { from { transform: translateY(0) scale(.6); opacity: 0 } 15% { opacity: 1; transform: translateY(-4vh) scale(1.1) } to { transform: translateY(-34vh) scale(1); opacity: 0 } }
+  #offline { position: fixed; inset: 0; background: rgba(10,5,20,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #3a2257; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">📞 Испорченный телефон</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="skipBtn" title="Не ждать — закончить шаг">Не ждать ⏭</button>
+    <button class="ghost" id="plBtn">👥 Игроки</button>
+    <button class="ghost" id="stopBtn">⏹ Завершить</button>
+    <button class="ghost" id="sndBtn">🔊</button>
+    <button class="ghost" id="fsBtn">⛶</button>
+  </header>
+  <section id="stage"></section>
+</div>
+<div class="modal" id="pmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">👥 Игроки</b><span class="grow"></span><button class="ghost" id="pmClose">✕</button></div><p class="muted">Если кто-то ушёл — уберите его, его шаги заполнятся автоматически.</p><div id="pmList"></div></div></div>
+<div id="reacts"></div>
+<div id="offline">Нет связи с сервером… переподключаюсь</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, off = 0, es = null, lastKey = '', sound = true;
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('draw_tv_room') || '';
+const P = (id) => S.players.find((p) => p.id === id);
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  unlockAudio();
+  const r = await fetch('/draw/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+  return !r.error;
+}
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#skipBtn').onclick = () => { if (confirm('Закончить шаг сейчас? Кто не успел — получит пропуск.')) act('skipStep'); };
+$('#stopBtn').onclick = () => { if (confirm('Завершить игру и вернуться в лобби?')) act('lobby'); };
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; };
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+$('#pmClose').onclick = () => $('#pmodal').classList.remove('on');
+document.addEventListener('keydown', (e) => { if (!S || S.phase !== 'reveal') return; if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); act('next'); } });
+
+let AC = null;
+function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+document.addEventListener('click', unlockAudio);
+function beep(f, d, type = 'sine', v = .14, delay = 0) { if (!sound || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
+let ruVoice = null;
+function pickVoice() { try { ruVoice = speechSynthesis.getVoices().find((x) => /^ru/i.test(x.lang)) || null; } catch (e) {} }
+try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+function say(t) { if (!sound || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {} }
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/draw/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.react) return showReact(d.react);
+    const prev = S; S = d; off = S.now - Date.now();
+    if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('draw_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/draw/tv?room=' + roomCode); }
+    sounds(prev, S); render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+
+function sounds(a, b) {
+  if (!a) return;
+  if (b.phase === 'play' && (a.phase !== 'play' || a.step !== b.step)) { beep(660, .15); beep(880, .25, 'sine', .14, .15); say({ write: 'Придумайте фразу!', draw: 'Рисуем!', guess: 'Угадываем!' }[b.kind]); }
+  if (b.phase === 'reveal' && a.phase !== 'reveal') say('Время смотреть, что получилось!');
+  if (b.reveal && (!a.reveal || a.reveal.chain !== b.reveal.chain || a.reveal.item !== b.reveal.item)) {
+    const it = b.reveal.items[b.reveal.items.length - 1];
+    if (it) { beep(520 + b.reveal.item * 40, .15, 'triangle', .12); if (it.kind === 'text') setTimeout(() => say((b.reveal.item === 0 ? `Цепочка ${b.reveal.ownerName}. ` : '') + it.text), 300); }
+  }
+  if (b.phase === 'end' && a.phase !== 'end') { beep(523, .2, 'square', .08); beep(659, .2, 'square', .08, .2); beep(784, .5, 'square', .08, .4); }
+}
+function showReact(r) {
+  const el = document.createElement('div'); el.className = 'fl';
+  el.style.left = `calc(${8 + Math.random() * 84}vw - .6em)`; el.style.top = (70 + Math.random() * 15) + 'vh';
+  el.innerHTML = `${r.e}<small>${esc(r.name)}</small>`;
+  $('#reacts').appendChild(el); setTimeout(() => el.remove(), 2700);
+}
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="prow"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span class="muted">${p.online ? 'в сети' : '<span style="color:var(--accent)">нет связи</span>'}</span><span class="grow"></span><button class="pink" data-rm="${p.id}">Убрать</button></div>`).join('') || '<p class="muted">Никого нет</p>';
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = P(Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name}?`)) act('kick', { id: pl.id }); }));
+}
+
+const itemHtml = (it, cls = '') => it ? `<div class="item ${cls} ${it.skip ? 'skip' : ''}"><div class="by">${it.kind === 'img' ? '🎨' : '✍️'} ${esc(it.byName)}</div>${it.kind === 'img' ? `<img src="${it.img}" alt="">` : `<div class="txt">${esc(it.text)}</div>`}${it.likes ? `<div class="likes">❤️ ${it.likes}</div>` : ''}</div>` : '';
+
+function render() {
+  if (!S) return;
+  $('#hdr').textContent = S.phase === 'play' ? `шаг ${S.step + 1} из ${S.steps}` : S.phase === 'reveal' ? `цепочка ${S.reveal.chain + 1} из ${S.chainsCount}` : '';
+  $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  $('#skipBtn').style.display = S.phase === 'play' ? '' : 'none';
+  $('#stopBtn').style.display = $('#plBtn').style.display = S.phase === 'lobby' ? 'none' : '';
+  renderPm();
+  const key = JSON.stringify([S.phase, S.step, S.players, S.settings, S.reveal, S.results, S.info && S.info.urls, S.room]);
+  if (key === lastKey) return tick();
+  lastKey = key;
+  const el = $('#stage'), st = S.settings;
+
+  if (S.phase === 'lobby') {
+    const base = (S.info && S.info.urls[0]) || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + 'draw?r=' + S.room;
+    const seg = (k, vals, labels) => `<span class="seg">${vals.map((v, i) => `<button class="${st[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${labels[i]}</button>`).join('')}</span>`;
+    const n = S.players.length;
+    el.innerHTML = `<div class="lobby">
+      <div><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room">код комнаты <b>${esc(S.room)}</b></div></div>
+      <div>
+        <div class="big">Пишем, рисуем, угадываем!</div>
+        <p class="muted">Отсканируйте QR‑код телефоном или откройте адрес и введите код комнаты. От 3 до 16 игроков.</p>
+        <div class="chips" style="justify-content:flex-start;margin:1em 0">${S.players.map((p) => `<span class="chip ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <span style="opacity:.5;cursor:pointer" data-kick="${p.id}">✕</span></span>`).join('') || '<span class="muted">Ждём игроков…</span>'}</div>
+        <div class="settings">
+          <span>Время на шаг</span>${seg('speed', ['fast', 'normal', 'slow'], ['быстро', 'обычно', 'долго'])}
+          <span>Длина цепочки</span>${seg('length', [0, 4, 6, 8], ['весь круг', '4', '6', '8'])}
+        </div>
+        <button id="startBtn" ${n < 3 ? 'disabled' : ''}>Начать${n < 3 ? ` (ещё ${3 - n})` : ''}</button>
+        <p class="rules">Каждый пишет смешную фразу. Она уходит соседу — он её <b>рисует</b>. Следующий видит только рисунок и <b>угадывает</b>, что это. Потом снова рисунок, снова угадывание… В конце смотрим на экране, во что превратилась каждая фраза, и ставим ❤️ лучшим рисункам.</p>
+      </div></div>`;
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = url; }
+    el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { let v = b.dataset.val; v = /^\d+$/.test(v) ? Number(v) : v; act('settings', { value: { [b.dataset.set]: v } }); }));
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
+    $('#startBtn').onclick = () => act('start');
+    return;
+  }
+  if (S.phase === 'play') {
+    const k = S.kind;
+    const icon = { write: '✍️', draw: '🎨', guess: '🤔' }[k];
+    const title = { write: 'Придумайте фразу', draw: 'Рисуем!', guess: 'Угадываем, что нарисовано' }[k];
+    const sub = { write: 'Что-нибудь смешное — это будут рисовать', draw: 'Нарисуйте фразу, которую получили на телефон', guess: 'Опишите словами рисунок соседа' }[k];
+    const inGame = S.players.filter((p) => p.inGame);
+    el.innerHTML = `<div class="steps">${Array.from({ length: S.steps }, (_, i) => `<i class="${i < S.step ? 'on' : i === S.step ? 'cur' : ''}"></i>`).join('')}</div>
+      <div class="huge">${icon}</div><div class="big">${title}</div><div class="muted" style="font-size:1.3em">${sub}</div>
+      <div class="timer" id="timer"></div>
+      <div class="chips">${inGame.map((p) => `<span class="chip ${p.done ? 'done' : ''} ${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} ${p.done ? '✓' : '…'}</span>`).join('')}</div>`;
+    return tick();
+  }
+  if (S.phase === 'reveal') {
+    const r = S.reveal, items = r.items;
+    const cur = items[items.length - 1], prev = items[items.length - 2];
+    const isLastItem = r.item >= r.total - 1;
+    el.innerHTML = `<div class="big" style="font-size:2.2em">Цепочка <span style="color:var(--yellow)">${esc(r.ownerName)}</span></div>
+      <div class="steps">${Array.from({ length: r.total }, (_, i) => `<i class="${i < r.item ? 'on' : i === r.item ? 'cur' : ''}"></i>`).join('')}</div>
+      ${isLastItem && r.total > 2
+        ? `<div class="muted" style="font-size:1.2em">Было → стало</div><div class="strip" style="--w:${Math.min(20, 88 / Math.min(items.length, 5)).toFixed(1)}vw;--ih:${items.length > 5 ? 18 : 30}vh">${items.map((it, i) => (i ? '<span class="arrow2">→</span>' : '') + itemHtml(it, i === 0 ? 'first' : i === items.length - 1 ? 'lastone' : '')).join('')}</div>`
+        : `<div class="album">${prev ? `<div>${itemHtml(prev, 'small prev')}</div>` : `<div class="muted" style="font-size:1.3em">Так всё начиналось…</div>`}<div>${itemHtml(cur)}</div></div>`}
+      <div class="controls"><button id="nextBtn">${isLastItem ? (r.last ? '🏁 К итогам' : 'Следующая цепочка ▶') : 'Дальше ▶'}</button>${!isLastItem && !r.last ? '<button class="ghost" id="nextChain">⏭ Пропустить цепочку</button>' : ''}<button class="ghost" id="saveBtn">⬇ Сохранить цепочку</button></div>
+      <div class="muted">Листает ${esc(r.ownerName)} на телефоне — или пробел на клавиатуре. ❤️ ставьте на телефонах.</div>`;
+    $('#nextBtn').onclick = () => act('next');
+    const nc = $('#nextChain'); if (nc) nc.onclick = () => act('nextChain');
+    $('#saveBtn').onclick = () => saveChain();
+    return;
+  }
+  if (S.phase === 'end') {
+    const res = S.results || {};
+    const medals = ['🥇', '🥈', '🥉'];
+    el.innerHTML = `<div class="big">🎉 Вот это было весело!</div>
+      ${res.artist ? `<div style="font-size:1.6em">🏆 Художник вечера: <b style="color:var(--yellow)">${esc(res.artist.name)}</b> <span class="muted">(❤️ ${res.artist.likes})</span></div>` : '<div class="muted">Лайков не было — все художники одинаково прекрасны 🎨</div>'}
+      ${res.top && res.top.length && res.top[0].likes ? `<div class="top3">${res.top.filter((x) => x.likes).map((x, i) => `<div><div class="medal">${medals[i]}</div>${itemHtml(x)}</div>`).join('')}</div>` : ''}
+      ${res.topText ? `<div style="font-size:1.3em">✍️ Лучшая фраза: «${esc(res.topText.text)}» — ${esc(res.topText.byName)} <span class="muted">(❤️ ${res.topText.likes})</span></div>` : ''}
+      <div class="controls"><button id="again">Ещё круг</button><button class="ghost" id="toLobby">Сменить настройки</button></div>`;
+    $('#again').onclick = () => act('start');
+    $('#toLobby').onclick = () => act('lobby');
+  }
+}
+function tick() {
+  const t = $('#timer');
+  if (t && S && S.phase === 'play') { const l = left(S.endsAt); t.textContent = Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0'); t.classList.toggle('low', l <= 10); }
+}
+setInterval(tick, 250);
+
+// ——— сохранить цепочку картинкой ———
+async function saveChain() {
+  const r = S.reveal; if (!r) return;
+  const items = r.items.slice();
+  const W = 900, pad = 30;
+  const loaded = await Promise.all(items.map((it) => it.kind === 'img' ? new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = it.img; }) : Promise.resolve(null)));
+  const cv = document.createElement('canvas'); const ctx = cv.getContext('2d');
+  const wrap = (text, maxW, font) => { ctx.font = font; const words = text.split(' '); const lines = []; let line = ''; for (const w of words) { const tst = line ? line + ' ' + w : w; if (ctx.measureText(tst).width > maxW && line) { lines.push(line); line = w; } else line = tst; } if (line) lines.push(line); return lines; };
+  const blocks = items.map((it, i) => {
+    if (it.kind === 'img' && loaded[i]) { const h = Math.round(loaded[i].height * (W - pad * 2) / loaded[i].width); return { it, h: h + 60, img: loaded[i], ih: h }; }
+    const lines = wrap(it.text || '', W - pad * 2, 'bold 34px sans-serif'); return { it, h: 60 + lines.length * 44 + 10, lines };
+  });
+  cv.width = W; cv.height = 120 + blocks.reduce((n, b) => n + b.h + 20, 0) + 40;
+  ctx.fillStyle = '#1a0f2b'; ctx.fillRect(0, 0, W, cv.height);
+  ctx.fillStyle = '#ffd166'; ctx.font = 'bold 40px sans-serif'; ctx.fillText(`📞 Цепочка ${r.ownerName}`, pad, 70);
+  let y = 110;
+  for (const b of blocks) {
+    ctx.fillStyle = '#fffaf0'; ctx.fillRect(pad - 10, y, W - (pad - 10) * 2, b.h);
+    ctx.fillStyle = '#6b5a7a'; ctx.font = 'bold 22px sans-serif'; ctx.fillText((b.it.kind === 'img' ? 'Рисует ' : 'Пишет ') + b.it.byName, pad, y + 34);
+    if (b.img) ctx.drawImage(b.img, pad, y + 48, W - pad * 2, b.ih);
+    else { ctx.fillStyle = '#23182f'; ctx.font = 'bold 34px sans-serif'; b.lines.forEach((ln, i) => ctx.fillText(ln, pad, y + 84 + i * 44)); }
+    y += b.h + 20;
+  }
+  cv.toBlob((blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `tsepochka-${r.chain + 1}.png`; a.click(); toast('Цепочка сохранена картинкой'); }, 'image/png');
+}
+</script>
+</body>
+</html>

@@ -12,6 +12,8 @@ const crypto = require('crypto');
 const { exec } = require('child_process');
 const { cardSvg } = require('./cardart');
 const sub = require('./sub');
+const quiz = require('./quiz');
+const draw = require('./draw');
 
 const PORT = Number(process.env.PORT) || 8080;
 // Публичный адрес на хостинге. Render задаёт RENDER_EXTERNAL_URL сам; можно указать PUBLIC_URL вручную.
@@ -44,19 +46,20 @@ function loadCustom() {
 
 // ——— комнаты ———
 const rooms = new Map();
+const codeTaken = (c) => rooms.has(c) || sub.hasRoom(c) || quiz.hasRoom(c) || draw.hasRoom(c);
 let G = null; // текущая комната (Node однопоточный — выставляем перед каждой операцией)
 
 function makeCode() {
   for (;;) {
     let c = '';
     for (let i = 0; i < 4; i++) c += ROOM_ABC[rnd(ROOM_ABC.length)];
-    if (!rooms.has(c) && !sub.hasRoom(c)) return c;
+    if (!codeTaken(c)) return c;
   }
 }
 const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 function createRoom(code) {
   code = normCode(code);
-  if (code.length !== 4 || rooms.has(code) || sub.hasRoom(code)) code = makeCode();
+  if (code.length !== 4 || codeTaken(code)) code = makeCode();
   const room = {
     code, tv: new Set(), lastActive: Date.now(),
     phase: 'lobby', // lobby | tell | pick | vote | reveal | end
@@ -340,7 +343,7 @@ function netInfo() {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', (c) => { data += c; if (data.length > 20000) { reject(new Error('Слишком большой запрос')); req.destroy(); } });
+    req.on('data', (c) => { data += c; if (data.length > 400000) { reject(new Error('Слишком большой запрос')); req.destroy(); } });
     req.on('end', () => { try { resolve(JSON.parse(data || '{}')); } catch { reject(new Error('Плохой запрос')); } });
   });
 }
@@ -379,7 +382,7 @@ function serveStatic(res, rel) {
   });
 }
 
-sub.init({ readBody, json, netInfo: () => netInfo(), codeTaken: (c) => rooms.has(c) });
+for (const m of [sub, quiz, draw]) m.init({ readBody, json, netInfo: () => netInfo(), codeTaken });
 
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -387,10 +390,14 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
     if (p.startsWith('/sub/events') || p.startsWith('/sub/api/')) { if (await sub.handle(req, res, u)) return; }
+    if (p.startsWith('/quiz/events') || p.startsWith('/quiz/api/')) { if (await quiz.handle(req, res, u)) return; }
+    if (p.startsWith('/draw/events') || p.startsWith('/draw/api/') || p.startsWith('/draw/img/')) { if (await draw.handle(req, res, u)) return; }
     if (req.method === 'GET' && p === '/api/which') {
       const c = normCode(u.searchParams.get('code'));
       if (rooms.has(c)) return json(res, 200, { game: 'grezy', url: '/p?r=' + c });
       if (sub.hasRoom(c)) return json(res, 200, { game: 'sub', url: '/sub?r=' + c });
+      if (quiz.hasRoom(c)) return json(res, 200, { game: 'quiz', url: '/quiz?r=' + c });
+      if (draw.hasRoom(c)) return json(res, 200, { game: 'draw', url: '/draw?r=' + c });
       return json(res, 404, { error: 'Комната не найдена — проверьте код на экране игры' });
     }
     if (req.method === 'GET' && p === '/ping') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end('ok'); }
@@ -441,6 +448,10 @@ const server = http.createServer(async (req, res) => {
       if (p === '/tv') return serveStatic(res, 'tv.html');
       if (p === '/sub' || p === '/sub/') return serveStatic(res, 'sub.html');
       if (p === '/sub/tv') return serveStatic(res, 'sub-tv.html');
+      if (p === '/quiz' || p === '/quiz/') return serveStatic(res, 'quiz.html');
+      if (p === '/quiz/tv') return serveStatic(res, 'quiz-tv.html');
+      if (p === '/draw' || p === '/draw/') return serveStatic(res, 'draw.html');
+      if (p === '/draw/tv') return serveStatic(res, 'draw-tv.html');
       return serveStatic(res, p.slice(1));
     }
     res.writeHead(405); res.end();
@@ -457,7 +468,7 @@ server.on('error', (e) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   if (HOSTED) {
-    console.log(`Игры запущены на порту ${PORT}. Грёзы: ${PUBLIC_URL || ''}/tv  Глубина: ${PUBLIC_URL || ''}/sub/tv`);
+    console.log(`Игры запущены на порту ${PORT}. Грёзы: ${PUBLIC_URL || ''}/tv  Глубина: ${PUBLIC_URL || ''}/sub/tv  Табло: ${PUBLIC_URL || ''}/quiz/tv  Телефон: ${PUBLIC_URL || ''}/draw/tv`);
     return;
   }
   const info = netInfo();
