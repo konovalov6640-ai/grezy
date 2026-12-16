@@ -81,7 +81,7 @@ const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCas
 let room = urlRoom || localStorage.getItem('grezy_room') || '';
 const KEY = () => 'grezy_token_' + room;
 let token = room ? localStorage.getItem(KEY()) : null;
-if (urlRoom) { localStorage.setItem('grezy_room', urlRoom); history.replaceState(null, '', '/'); }
+if (urlRoom) { localStorage.setItem('grezy_room', urlRoom); history.replaceState(null, '', '/p'); }
 let S = null, es = null, sel = [], viewer = null, tellCard = null, lastKey = '', lastPhase = '';
 const P = (id) => S.players.find((p) => p.id === id);
 const img = (id) => `<div class="card"><img src="/card/${encodeURIComponent(id)}" alt="" draggable="false"></div>`;

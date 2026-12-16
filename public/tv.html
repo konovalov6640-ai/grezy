@@ -231,7 +231,7 @@ function renderStage() {
     const urls = (S.info && S.info.urls) || [];
     if (urlIdx >= urls.length) urlIdx = 0;
     const base = urls[urlIdx] || location.origin + '/';
-    const url = base.replace(/\/?$/, '/') + '?r=' + S.room;
+    const url = base.replace(/\/?$/, '/') + 'p?r=' + S.room;
     el.innerHTML = `<div class="lobby">
       <div><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/\/$/, '').replace(/^https?:\/\//, ''))}</div><div class="room">код комнаты <b>${esc(S.room)}</b></div>
         ${S.info && !S.info.hosted && S.info.names && S.info.names[urlIdx] ? `<div class="alt">сеть: ${esc(S.info.names[urlIdx])}</div>` : ''}

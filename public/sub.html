@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#04121c">
+<title>Глубина</title>
+<style>
+  :root { --bg: #04121c; --panel: rgba(120,220,255,.07); --line: rgba(140,220,255,.18); --text: #e6f7ff; --muted: #7fa6b8;
+    --cyan: #4fe3ff; --red: #ff4d5e; --amber: #ffb547; --green: #47f5a2; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 50% -10%, #0e4a66 0%, transparent 60%), linear-gradient(180deg, #062235, #020a12); background-attachment: fixed;
+    color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.2em; background: var(--cyan); color: #02202c; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button.red { background: var(--red); color: #fff; }
+  button.amber { background: var(--amber); color: #2a1800; }
+  button:disabled { opacity: .4; }
+  input[type=text] { width: 100%; font: inherit; font-size: 1.2em; padding: .85em 1em; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  input[type=text]:focus { border-color: var(--cyan); }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  .center { text-align: center; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(4,18,28,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; }
+  #clock { font: 800 1.15em var(--mono); }
+  #clock.low { color: var(--red); }
+  #roleBtn { padding: .35em .7em; font-size: .85em; }
+  #app { padding: 14px 14px calc(env(safe-area-inset-bottom) + 120px); max-width: 560px; margin: 0 auto; }
+  h2 { margin: .3em 0 .4em; font-size: 1.5em; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 1em; margin: .7em 0; }
+  .bar { height: .7em; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #1fb6ff, var(--green)); }
+  .bar i.hull { background: linear-gradient(90deg, var(--red), var(--amber)); }
+  .meters { display: grid; grid-template-columns: 1fr 1fr; gap: .8em; font-size: .85em; }
+  .task { display: flex; align-items: center; gap: .8em; padding: .95em 1em; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); margin: .55em 0; }
+  .task .ti { flex: 1; } .task small { display: block; color: var(--muted); font-size: .8em; margin-bottom: .15em; }
+  .task.done { opacity: .5; } .task.done .go { color: var(--green); }
+  .task .go { font-weight: 800; font-size: 1.3em; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(2,10,18,.96) 30%); }
+  .bottom button { flex: 1; }
+  .alertbar { display: block; width: 100%; margin: .4em 0 .6em; background: var(--red); color: #fff; animation: blink 1s steps(2) infinite; }
+  .alertbar.order { background: var(--amber); color: #2a1800; }
+  @keyframes blink { 50% { opacity: .6 } }
+  .chips { display: flex; flex-wrap: wrap; gap: .45em; margin: .8em 0; }
+  .chip { display: inline-flex; align-items: center; gap: .4em; padding: .3em .75em; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); }
+  .chip.dead { opacity: .4; text-decoration: line-through; }
+  .vote { display: flex; align-items: center; gap: .7em; width: 100%; text-align: left; margin: .45em 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 700; padding: .9em 1em; }
+  .vote.on { border-color: var(--cyan); box-shadow: 0 0 0 2px var(--cyan) inset; }
+  .big { font-size: 2.6em; font-weight: 900; line-height: 1.1; }
+  .spy { color: var(--red); } .crewc { color: var(--cyan); }
+  .hero { text-align: center; padding: 7vh 0 3vh; }
+  .hero .logo { font: 900 2.6em var(--mono); letter-spacing: .25em; color: var(--cyan); text-shadow: 0 0 22px rgba(79,227,255,.5); }
+  /* роль */
+  .rolecard { margin: 4vh auto; width: 82%; aspect-ratio: 3/4; border-radius: 22px; border: 2px dashed var(--line); display: grid; place-items: center; text-align: center; padding: 1.2em; touch-action: none; }
+  .rolecard.shown.crew { border: 2px solid var(--cyan); background: radial-gradient(circle at 50% 30%, rgba(79,227,255,.25), transparent 70%); }
+  .rolecard.shown.spy { border: 2px solid var(--red); background: radial-gradient(circle at 50% 30%, rgba(255,77,94,.3), transparent 70%); }
+  /* модальные окна */
+  .modal { position: fixed; inset: 0; z-index: 20; background: rgba(2,10,18,.97); display: none; flex-direction: column; padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px); }
+  .modal.on { display: flex; }
+  .mhead { display: flex; align-items: center; gap: .6em; }
+  .mhead .grow { flex: 1; }
+  .mhead button { padding: .45em .8em; }
+  .mbody { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 0; }
+  #ev { background: rgba(40,4,10,.97); }
+  #ev.order { background: rgba(40,26,4,.97); }
+  /* мини-игры */
+  .slots { display: flex; gap: 10px; } .slots span { width: 2.4em; height: 2.9em; border-radius: 12px; border: 2px solid var(--line); display: grid; place-items: center; font: 900 1.6em var(--mono); }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(84vw, 330px); }
+  .pad button { font: 800 1.5em var(--mono); padding: .6em 0; background: rgba(255,255,255,.08); color: var(--text); }
+  .pad button.ok { background: var(--cyan); color: #02202c; }
+  .dial { font: 900 4em var(--mono); color: var(--amber); }
+  input[type=range] { width: min(86vw, 360px); height: 44px; accent-color: var(--amber); }
+  .row { display: flex; gap: 10px; }
+  .gauge { width: 90px; height: 300px; border-radius: 45px; border: 3px solid var(--line); position: relative; overflow: hidden; background: rgba(255,255,255,.04); }
+  .gauge .zone { position: absolute; left: 0; right: 0; background: rgba(71,245,162,.3); border-top: 2px solid var(--green); border-bottom: 2px solid var(--green); }
+  .gauge .lvl { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, #1fb6ff, var(--cyan)); }
+  .radar { width: min(84vw, 320px); aspect-ratio: 1; border-radius: 50%; position: relative; overflow: hidden; border: 2px solid rgba(71,245,162,.5);
+    background: repeating-radial-gradient(circle, transparent 0 18%, rgba(71,245,162,.25) 18% 18.6%), radial-gradient(circle, #06301f, #021a10); }
+  .radar::before { content: ""; position: absolute; inset: 0; background: conic-gradient(from 0deg, rgba(71,245,162,.45), transparent 25%); animation: sweep 2.2s linear infinite; border-radius: 50%; }
+  @keyframes sweep { to { transform: rotate(360deg) } }
+  .blip { position: absolute; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: radial-gradient(circle, #b7ffd9 0 22%, rgba(71,245,162,.5) 23% 55%, transparent 56%); animation: pulse .6s ease-in-out infinite alternate; z-index: 2; }
+  @keyframes pulse { to { transform: scale(1.25) } }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: min(80vw, 300px); }
+  .grid3 button { aspect-ratio: 1; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  .grid3 button.lit { background: var(--cyan); box-shadow: 0 0 22px var(--cyan); }
+  .sw { display: flex; gap: 12px; }
+  .sw .col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .lamp { width: 22px; height: 22px; border-radius: 50%; background: #2a3a44; }
+  .lamp.on { background: var(--green); box-shadow: 0 0 12px var(--green); }
+  .toggle { width: 44px; height: 88px; border-radius: 12px; background: #142a36; border: 2px solid var(--line); position: relative; padding: 0; }
+  .toggle i { position: absolute; left: 4px; right: 4px; height: 38px; border-radius: 8px; background: #8aa6b4; transition: top .15s; }
+  .toggle.up i { top: 4px; background: var(--green); } .toggle:not(.up) i { top: 42px; }
+  .ring { width: 220px; height: 220px; border-radius: 50%; display: grid; place-items: center; font: 900 1.5em system-ui; color: #fff; background: conic-gradient(var(--green) var(--p, 0%), rgba(255,255,255,.1) 0); padding: 14px; }
+  .ring > div { width: 100%; height: 100%; border-radius: 50%; background: var(--red); display: grid; place-items: center; box-shadow: 0 0 30px rgba(255,77,94,.6); }
+  .ring:active > div { transform: scale(.96); }
+  .hold { width: 230px; height: 230px; border-radius: 50%; background: #1e5c2a; color: #fff; font: 900 1.4em system-ui; border: 6px solid #7dff7d; box-shadow: 0 0 30px rgba(125,255,125,.4); touch-action: none; }
+  .hold.on { background: #7dff7d; color: #06280a; box-shadow: 0 0 60px #7dff7d; }
+  .holdbar { display: flex; gap: 6px; } .holdbar i { width: 34px; height: 12px; border-radius: 4px; background: rgba(255,255,255,.15); } .holdbar i.on { background: #7dff7d; }
+  #ev.reactor { background: rgba(4,30,8,.97); } #ev.silence { background: rgba(14,6,30,.98); }
+  .shh { font: 900 5em var(--mono); color: #b388ff; }
+  .ring.blue > div { background: #1f6fd6; box-shadow: 0 0 30px rgba(31,111,214,.6); }
+  .flood { border-color: #4da3ff !important; background: rgba(40,120,255,.12) !important; }
+  .task.blocked { opacity: .55; } .task.blocked .go { color: #4da3ff; }
+  .eng { font-size: .9em; } .eng .y { color: var(--green); } .eng .n { color: var(--red); font-weight: 800; }
+  select { font: inherit; font-size: 1em; padding: .7em; border-radius: 12px; background: #0d2b3a; color: var(--text); border: 1px solid var(--line); width: 100%; }
+  .pc { font: 900 3em var(--mono); color: var(--amber); letter-spacing: .15em; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%); background: #0d2b3a; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+</style>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="grow"></span><span id="clock"></span><span class="grow"></span><button class="ghost" id="roleBtn">👁 роль</button></div>
+<div id="app"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<div class="modal" id="mg"><div class="mhead"><div><small class="muted" id="mgComp"></small><div style="font-weight:800" id="mgTitle"></div></div><span class="grow"></span><button class="ghost" id="mgClose">✕</button></div><div class="mbody" id="mgBody"></div></div>
+<div class="modal" id="ev"><div class="mhead"><div style="font-weight:900;font-size:1.2em" id="evTitle"></div><span class="grow"></span><span id="evTimer" style="font:800 1.3em var(--mono)"></span><button class="ghost" id="evClose">Позже</button></div><div class="mbody" id="evBody"></div></div>
+<div class="modal" id="secret"><div class="mhead"><b>🔒 Секретно</b><span class="grow"></span><button class="ghost" id="secClose">✕</button></div><div class="mbody" id="secBody" style="justify-content:flex-start;padding-top:4vh"></div></div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('sub_room') || '';
+const KEY = () => 'sub_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('sub_room', urlRoom); history.replaceState(null, '', '/sub'); }
+let S = null, es = null, off = 0, lastKey = '', lastPhase = '', curTask = null, evShownFor = null, evDismissed = null, voteSel = null;
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+const fmt = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+const P = (id) => S.players.find((p) => p.id === id);
+
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3000); }
+function buzz(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/sub/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); buzz([60, 40, 60]); return false; } buzz(); return true; }
+
+// ——— вход ———
+function showJoin(msg) {
+  $('#top').style.display = 'none'; $('#bottom').style.display = 'none';
+  $('#app').innerHTML = `<div class="hero"><div class="logo">ГЛУБИНА</div><div class="muted">шпионы на подводной лодке</div></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('sub_name') || localStorage.getItem('grezy_name') || '')}">
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Подняться на борт</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}
+    ${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const go = async () => {
+    const name = $('#nameInput').value.trim();
+    if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв — он на экране'); }
+    const r = await post('/sub/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; return toast(r.error); }
+    room = r.room; localStorage.setItem('sub_room', room);
+    token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('sub_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go;
+  $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; $('#roomInput').focus(); };
+}
+
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/sub/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.unknown || d.kicked) {
+      es.close(); localStorage.removeItem(KEY()); token = null; closeAll();
+      if (d.noRoom) { room = ''; localStorage.removeItem('sub_room'); }
+      return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : '');
+    }
+    const prev = S; S = d; off = S.now - Date.now();
+    onChange(prev);
+    render();
+  };
+  es.onerror = () => { $('#clock').textContent = 'нет связи'; };
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && $('#ev')._release) $('#ev')._release(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+
+let lastPing = 0;
+document.addEventListener('pointerdown', () => {
+  if (!token || !S || S.phase !== 'watch') return;
+  if (S.event && S.event.type === 'silence') return;
+  const t = Date.now(); if (t - lastPing < 2500) return; lastPing = t;
+  post('/sub/api/act', { token, room, type: 'activity' });
+}, true);
+function closeAll() { ['#mg', '#ev', '#secret'].forEach((s) => $(s).classList.remove('on')); curTask = null; }
+function onChange(prev) {
+  if (!prev || prev.phase !== S.phase) {
+    closeAll(); voteSel = null;
+    if (S.phase === 'roles') buzz([100, 80, 100]);
+    if (S.phase === 'meeting') buzz([200, 100, 200]);
+  }
+  if (S.event && (!prev || !prev.event || prev.event.id !== S.event.id)) { evDismissed = null; buzz([300, 100, 300, 100, 300]); }
+  if (!S.event || (prev && prev.event && S.event.id !== prev.event.id)) { const m = $('#ev'); if (m._release) { m._release(); m._release = null; } m.onpointerdown = null; m.classList.remove('on'); evShownFor = null; }
+  if (curTask && !S.me.tasks.find((t) => t.id === curTask.id && !t.done)) { $('#mg').classList.remove('on'); curTask = null; }
+}
+
+// ——— роль (удерживать, чтобы увидеть) ———
+const roleText = () => {
+  const m = S.me;
+  if (!m.role) return 'Роль ещё не выдана';
+  return m.role === 'spy' ? `🕶 ШПИОН${S.mates.length ? ' · сообщники: ' + S.mates.map((x) => x.name).join(', ') : ''}` : '⚓ ЭКИПАЖ' + (m.specialInfo ? ' · ' + m.specialInfo.name.toUpperCase() : '');
+};
+const rb = $('#roleBtn');
+const showRole = () => { rb.textContent = roleText(); rb.style.borderColor = S && S.me.role === 'spy' ? 'var(--red)' : 'var(--cyan)'; };
+const hideRole = () => { rb.textContent = '👁 роль'; rb.style.borderColor = ''; };
+rb.addEventListener('pointerdown', showRole); ['pointerup', 'pointerleave', 'pointercancel'].forEach((e) => rb.addEventListener(e, hideRole));
+
+// ——— экраны ———
+function setBottom(html) { const b = $('#bottom'); b.innerHTML = html || ''; b.style.display = html ? 'flex' : 'none'; }
+function meters() {
+  return `<div class="meters"><div>Миссия ${Math.floor(S.progress)}%<div class="bar"><i style="width:${S.progress}%"></i></div></div><div>Корпус ${S.hull}%<div class="bar"><i class="hull" style="width:${S.hull}%"></i></div></div></div>`;
+}
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  rb.style.display = me.role ? '' : 'none';
+  const key = JSON.stringify([S.phase, me, S.players, S.event && [S.event.id, S.event.real, S.event.names, S.event.violators], S.progress, S.hull, S.voteResult, S.ejected, S.winner, voteSel, S.mates, S.flooded, S.lastEvent, S.obj]);
+  tick(); evStatus();
+  if (key === lastKey) return;
+  lastKey = key;
+  const app = $('#app');
+  setBottom('');
+
+  if (S.phase === 'lobby') {
+    app.innerHTML = `<h2>Вы на борту ⚓</h2><p class="muted">Смотрите на главный экран. Капитан выберет число шпионов и отдаст швартовы.</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <p class="muted" style="font-size:.9em">Совет: включите звук и вибрацию — во время аварий телефон будет звать на помощь.</p>
+      <button class="ghost" id="leave">Покинуть лодку</button>`;
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    setBottom(`<button id="start" ${S.players.length < 4 ? 'disabled' : ''}>${S.players.length < 4 ? `Ждём экипаж (${S.players.length}/4)` : 'Отдать швартовы'}</button>`);
+    $('#start').onclick = () => act('start');
+    return;
+  }
+  if (S.phase === 'roles') {
+    app.innerHTML = `<h2 class="center">Ваша роль</h2><p class="center muted">Прикройте экран от соседей и удерживайте карточку.</p>
+      <div class="rolecard" id="rc"><div class="muted">👆 Нажмите и удерживайте</div></div>`;
+    const rc = $('#rc');
+    const on = () => { rc.className = 'rolecard shown ' + me.role; rc.innerHTML = me.role === 'spy'
+      ? `<div><div class="big spy">ШПИОН</div><p>Мешайте экипажу и не выдайте себя. Ваши задания — только для вида.</p>${S.mates.length ? `<p>Сообщники: <b>${S.mates.map((x) => esc(x.name)).join(', ')}</b></p>` : '<p>Вы действуете в одиночку.</p>'}<p class="muted">Диверсии и тайная цель — в разделе «🔒 Секретно».</p></div>`
+      : `<div><div class="big crewc">ЭКИПАЖ</div>${me.specialInfo ? `<p style="font-size:1.3em;font-weight:900;color:var(--amber);margin:.4em 0">${esc(me.specialInfo.name)}</p><p>${esc(me.specialInfo.text)}</p><p class="muted">Способность — в разделе «🔒 Секретно».</p>` : '<p>Выполняйте задания, чините аварии и вычислите шпионов.</p>'}</div>`; buzz(); };
+    const offf = () => { rc.className = 'rolecard'; rc.innerHTML = '<div class="muted">👆 Нажмите и удерживайте</div>'; };
+    rc.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach((e) => rc.addEventListener(e, offf));
+    return;
+  }
+  if (S.phase === 'watch') {
+    const ev = S.event;
+    const ghost = !me.alive;
+    const flooded = S.flooded || [];
+    const fset = new Set(flooded.map((f) => f.comp));
+    let html = '';
+    if (ev && needsMe(ev)) html += `<button class="alertbar ${ev.type === 'alarm' ? '' : 'order'}" id="evOpen">${{ alarm: '🚨 АВАРИЯ: ', order: '📡 ПРИКАЗ: ', reactor: '☢ РЕАКТОР: ', silence: '🤫 ' }[ev.type]}${esc(ev.title)} — нажмите!</button>`;
+    else if (ev && me.alive && (ev.type === 'alarm' || ev.type === 'order')) html += `<div class="card" style="border-color:var(--green)">✓ Вы участвуете. Засчитано ${ev.real} из ${ev.need}.</div>`;
+    if (ghost) html += me.role === 'spy' ? `<div class="card">🌊 Вас выпустили через торпедный аппарат. Наблюдайте за игрой.</div>` : `<div class="card">🌊 Вы за бортом, но связь с лодкой есть: ваши задания всё ещё помогают экипажу.</div>`;
+    if (ghost && !me.hintUsed) html += `<button class="ghost" id="hintBtn" style="width:100%;margin:.3em 0">🤿 Передать подсказку водолаза (один раз)</button>`;
+    html += meters();
+    if (me.special === 'engineer' && me.alive && S.lastEvent && S.lastEvent.parts && S.lastEvent.parts.length) html += `<div class="card eng">🔧 <b>Данные инженера</b> — «${esc(S.lastEvent.title)}»: ${engList(S.lastEvent.parts)}</div>`;
+    if (me.alive && flooded.length) {
+      html += flooded.map((f) => `<div class="task flood" data-pump="${esc(f.comp)}"><div class="ti"><small>${esc(f.comp)} · откачка ${f.real}/${f.need}${f.names.length ? ' · ' + f.names.map(esc).join(', ') : ''}</small>🌊 Откачать воду${me.special === 'engineer' && f.parts ? `<div class="eng">${engList(f.parts)}</div>` : ''}</div><span class="go">${me.pumped.includes(f.comp) ? '✓' : '›'}</span></div>`).join('');
+    }
+    if (me.tasks.length) {
+      html += `<h2 style="margin-top:.8em">Задания вахты ${S.watchNo}</h2>`;
+      html += me.tasks.map((t) => { const bl = !t.done && fset.has(t.comp); return `<div class="task ${t.done ? 'done' : ''} ${bl ? 'blocked' : ''}" data-t="${t.id}"><div class="ti"><small>${esc(t.comp)}${bl ? ' · 🌊 затоплен' : ''}</small>${esc(t.title)}${t.type === 'pair' ? ` <span class="muted">с ${esc(t.partner)}</span>` : ''}</div><span class="go">${t.done ? '✓' : bl ? '🌊' : '›'}</span></div>`; }).join('');
+      if (me.tasks.every((t) => t.done)) html += `<p class="muted center">Все задания выполнены. Помогайте другим и будьте готовы к авариям.</p>`;
+    }
+    app.innerHTML = html;
+    app.querySelectorAll('[data-t]').forEach((d) => (d.onclick = () => {
+      const t = me.tasks.find((x) => x.id === d.dataset.t); if (!t || t.done) return;
+      if (fset.has(t.comp)) return toast(`${t.comp} затоплен — сначала откачайте воду`);
+      openTask(t);
+    }));
+    app.querySelectorAll('[data-pump]').forEach((d) => (d.onclick = () => { if (!me.pumped.includes(d.dataset.pump)) openPump(d.dataset.pump); }));
+    const eo = $('#evOpen'); if (eo) eo.onclick = () => { evDismissed = null; openEvent(); };
+    const hb = $('#hintBtn'); if (hb) hb.onclick = () => { if (confirm('Передать подсказку? Это можно сделать один раз.')) act('hint'); };
+    if (me.alive) {
+      setBottom(`<button class="ghost" id="secBtn">🔒 Секретно</button><button class="red" id="meetBtn" ${me.meetings < 1 || ev ? 'disabled' : ''}>📢 Собрание${me.meetings ? '' : ' (нет)'}</button>`);
+      $('#secBtn').onclick = openSecret;
+      $('#meetBtn').onclick = () => { if (confirm('Созвать экстренное собрание? Это можно сделать один раз за игру.')) act('meeting'); };
+    }
+    if (ev && needsMe(ev) && (ev.type === 'silence' || evDismissed !== ev.id) && !($('#mg').classList.contains('on') && ev.type !== 'silence')) openEvent();
+    return;
+  }
+  if (S.phase === 'meeting') {
+    app.innerHTML = `<h2>📢 Собрание</h2><p>${S.caller ? `<b>${esc(S.caller)}</b> созвал(а) экстренное собрание.` : 'Вахта окончена.'} Обсудите, кто ведёт себя подозрительно — журнал вахты на главном экране.</p>
+      <p class="muted">Голосование начнётся через <b data-live></b></p>${meters()}
+      <div class="chips">${S.players.map((p) => `<span class="chip ${p.alive ? '' : 'dead'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      ${!me.alive && !me.hintUsed ? '<button class="ghost" id="hintBtn" style="width:100%">🤿 Передать подсказку водолаза (один раз)</button>' : ''}`;
+    const hb = $('#hintBtn'); if (hb) hb.onclick = () => { if (confirm('Передать подсказку? Это можно сделать один раз.')) act('hint'); };
+    if (me.alive) { setBottom('<button class="ghost" id="secBtn">🔒 Секретно</button>'); $('#secBtn').onclick = openSecret; }
+    return;
+  }
+  if (S.phase === 'vote') {
+    if (!me.alive) { app.innerHTML = `<h2>🗳 Голосование</h2><p class="muted">Вы за бортом и не голосуете. Смотрите на главный экран.</p>`; return; }
+    const mine = me.vote;
+    const sel = voteSel ?? mine;
+    app.innerHTML = `<h2>🗳 Кого выпустить в океан?</h2><p class="muted">Осталось <b data-live></b>. ${mine !== null ? 'Голос принят — можно передумать.' : ''}</p>
+      ${S.players.filter((p) => p.alive && p.id !== me.id).map((p) => `<button class="vote ${sel === p.id ? 'on' : ''}" data-v="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${mine === p.id ? ' ✓' : ''}</button>`).join('')}
+      <button class="vote ${sel === 'skip' ? 'on' : ''}" data-v="skip">⏭ Пропустить${mine === 'skip' ? ' ✓' : ''}</button>`;
+    app.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { voteSel = b.dataset.v === 'skip' ? 'skip' : Number(b.dataset.v); lastKey = ''; render(); }));
+    setBottom(`<button class="ghost" id="secBtn" style="flex:0 0 auto">🔒</button><button id="voteBtn" ${voteSel === null || voteSel === mine ? 'disabled' : ''}>Проголосовать</button>`);
+    $('#voteBtn').onclick = () => act('vote', { target: voteSel });
+    $('#secBtn').onclick = openSecret;
+    return;
+  }
+  if (S.phase === 'eject') {
+    const ej = S.ejected;
+    if (ej && ej.id === me.id) app.innerHTML = `<div class="center" style="padding-top:8vh"><div class="big">🚀🌊</div><h2>Вас выпустили через торпедный аппарат</h2><p class="muted">Вы больше не голосуете, но остаётесь в игре зрителем.</p></div>`;
+    else if (ej) app.innerHTML = `<div class="center" style="padding-top:8vh"><div class="big">🚀</div><h2>${esc(ej.name)} — за бортом</h2>${ej.role ? `<p class="${ej.role === 'spy' ? 'spy' : 'crewc'}" style="font-size:1.3em;font-weight:800">${ej.role === 'spy' ? 'Это был шпион!' : 'Это был не шпион…'}</p>` : '<p class="muted">Роль осталась тайной.</p>'}</div>`;
+    else app.innerHTML = `<div class="center" style="padding-top:8vh"><div class="big">🤷</div><h2>Никого не выбросили</h2></div>`;
+    return;
+  }
+  if (S.phase === 'end') {
+    const w = S.winner || {};
+    const win = (w.side === 'crew') === (me.role === 'crew');
+    app.innerHTML = `<div class="center" style="padding-top:6vh"><div class="big">${win ? '🏆' : '💀'}</div><h2>${win ? 'Победа!' : 'Поражение'}</h2>
+      <p>${esc(w.reason)}</p><p>Вы были: <b class="${me.role === 'spy' ? 'spy' : 'crewc'}">${me.role === 'spy' ? 'шпионом' : 'членом экипажа'}</b></p></div>
+      <div class="card"><b>Ваша статистика</b><br>${me.role === 'spy' ? `Диверсий: ${me.stats.sabs} · «сделал вид»: ${me.stats.fakes} · заданий для вида: ${me.stats.fakeTasks}` : `Заданий: ${me.stats.tasks} · ремонтов: ${me.stats.repairs} · откачек: ${me.stats.pumps}`} · голосов в шпиона: ${me.stats.votesForSpy}/${me.stats.votesCast}${me.stats.silenceBreaks ? ' · нарушений тишины: ' + me.stats.silenceBreaks : ''}
+      ${S.recap && S.recap.mvp === me.id ? '<br><b class="crewc">🏅 Вы — MVP экипажа!</b>' : ''}${S.recap && S.recap.bestSpy === me.id ? '<br><b class="spy">🏅 Вы — лучший шпион!</b>' : ''}</div>
+      <div class="card">${(S.recap ? S.recap.players : S.players).map((p) => `<div><span class="dot" style="background:${p.color}"></span> ${esc(p.name)} — <b class="${p.role === 'spy' ? 'spy' : 'crewc'}">${p.role === 'spy' ? 'шпион' : (p.special || 'экипаж')}</b></div>`).join('')}</div>
+      ${S.recap && S.recap.obj ? `<p class="muted center">Тайная цель шпионов: «${esc(S.recap.obj.text.replace(/ \(.*\)$/, ''))}» — ${S.recap.obj.done ? 'выполнена' : 'не выполнена'}</p>` : ''}`;
+    if (me.isHost) { setBottom(`<button id="again">Новый поход</button>`); $('#again').onclick = () => act('start'); }
+  }
+}
+
+function tick() {
+  if (!S) return;
+  const c = $('#clock');
+  if (S.phase === 'watch') { const l = left(S.endsAt); c.textContent = fmt(l); c.className = l <= 15 ? 'low' : ''; } else c.textContent = '';
+  document.querySelectorAll('[data-live]').forEach((x) => (x.textContent = fmt(left(S.endsAt))));
+  if (S.event) $('#evTimer').textContent = left(S.event.endsAt) + ' с';
+  const cd = $('#sabCd'); if (cd) { const l = left(S.me.sabReadyAt); cd.textContent = l ? `Перезарядка: ${l} с` : 'Готово к диверсии'; document.querySelectorAll('[data-sab]').forEach((b) => (b.disabled = l > 0 || (b.dataset.sab === 'alarm' && !!S.event))); }
+}
+setInterval(tick, 250);
+
+// ——— секретная панель (у всех одинаковая кнопка) ———
+function needsMe(ev) {
+  const me = S.me;
+  if (!me.alive) return false;
+  if (ev.type === 'alarm' || ev.type === 'order') return !me.repaired;
+  if (ev.type === 'silence') return !me.repaired;
+  return true; // реактор
+}
+function engList(parts) { return parts.map((x) => `${esc(x.name)} <span class="${x.real ? 'y' : 'n'}">${x.real ? '✓' : '✗ делал вид'}</span>`).join(', '); }
+
+function openSecret() {
+  const me = S.me, b = $('#secBody');
+  const others = S.players.filter((p) => p.alive && p.id !== me.id);
+  if (me.role === 'spy') {
+    const o = S.obj;
+    b.innerHTML = `<div class="card" style="width:100%;border-color:var(--red)"><b class="spy">Вы — шпион.</b> ${S.mates.length ? 'Сообщники: ' + S.mates.map((m) => `<b>${esc(m.name)}</b>${m.alive ? '' : ' (за бортом)'}`).join(', ') : 'Вы действуете в одиночку.'}<br><span class="muted">Задания в списке — для вида. Можно выдавать себя за акустика, инженера или капитана.</span></div>
+      ${o ? `<div class="card" style="width:100%"><b>🎯 Тайная цель:</b> ${esc(o.text)}<br>${o.done ? '<b class="spy">Выполнена! Корпус −15%</b>' : `Прогресс: ${o.count} / ${o.need}. Награда — корпус −15%.`}</div>` : ''}
+      ${S.phase === 'watch' && me.alive ? `
+      <div style="width:100%"><select id="sabComp">${S.comps.map((c) => `<option ${o && o.comp === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+      <button class="red" data-sab="alarm" style="width:100%">💥 Устроить аварию в выбранном отсеке<br><small style="font-weight:500">35 с на ремонт, иначе корпус −20% и отсек затопит</small></button>
+      <button class="amber" data-sab="dark" style="width:100%">💡 Отключить свет<br><small style="font-weight:500">главный экран гаснет на 20 с — коды не видны</small></button>
+      <button class="ghost" data-sab="silent" style="width:100%">🔧 Тихая диверсия<br><small style="font-weight:500">миссия −5%; датчики покажут, чьи телефоны были активны</small></button>
+      <div class="muted" id="sabCd"></div>` : '<p class="muted">Диверсии доступны во время вахты.</p>'}`;
+    b.querySelectorAll('[data-sab]').forEach((x) => (x.onclick = async () => { if (await act('sab', { kind: x.dataset.sab, comp: $('#sabComp') && $('#sabComp').value })) $('#secret').classList.remove('on'); }));
+  } else {
+    const sp = me.special, info = me.specialInfo;
+    let ab = '';
+    if (sp === 'sonar') {
+      if (me.scan) ab = `<div class="card" style="width:100%;border-color:${me.scan.spy ? 'var(--red)' : 'var(--green)'}">🎧 Результат: <b>${esc(me.scan.name)}</b> — ${me.scan.spy ? '<b class="spy">ШПИОН</b>' : '<b style="color:var(--green)">не шпион</b>'}</div>`;
+      else if (!me.alive) ab = '<p class="muted">Вы за бортом — способность потеряна.</p>';
+      else if (S.phase === 'watch' || S.phase === 'meeting' || S.phase === 'vote') ab = `<p>Кого проверить? Это можно сделать <b>один раз</b>.</p>${others.map((p) => `<button class="vote" data-scan="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')}`;
+    } else if (sp === 'engineer') ab = `<p class="muted">Во время аварий, приказов и откачки вы видите у каждого участника ✓ (по‑настоящему) или ✗ (делал вид). Данные последнего ремонта — на экране заданий.</p>`;
+    else if (sp === 'captain') ab = me.vetoUsed ? '<p class="muted">Вы уже использовали вето.</p>' : `<p class="muted">Во время голосования здесь появится кнопка вето.</p>${S.phase === 'vote' && me.alive ? '<button class="amber" id="vetoBtn" style="width:100%">⚖ Наложить вето — никого не выбрасывать</button>' : ''}`;
+    b.innerHTML = `<div class="card" style="width:100%;border-color:var(--cyan)"><b class="crewc">Вы — член экипажа${info ? ': ' + esc(info.name) : ''}.</b><br>${info ? esc(info.text) : 'Секретных заданий у вас нет.'}</div>${ab}
+      ${!sp ? `<p class="muted">Подсказки:</p><ul class="muted" style="line-height:1.5;padding-left:1.2em;margin:0">
+      <li>Следите, кто откликается на аварии и сколько ремонтов реально засчитано.</li>
+      <li>При «сбое оборудования» датчики называют, чьи телефоны были активны.</li>
+      <li>Если подозреваете кого-то прямо сейчас — созовите собрание.</li></ul>` : ''}`;
+    b.querySelectorAll('[data-scan]').forEach((x) => (x.onclick = async () => { const n = S.players.find((p) => p.id === Number(x.dataset.scan)); if (confirm(`Проверить ${n ? n.name : ''}? Это единственная проверка за игру.`)) { await act('scan', { target: Number(x.dataset.scan) }); setTimeout(openSecret, 300); } }));
+    const vb = $('#vetoBtn'); if (vb) vb.onclick = async () => { if (confirm('Наложить вето? В этот раз никого не выбросят. Можно один раз за игру.')) { if (await act('veto')) $('#secret').classList.remove('on'); } };
+  }
+  $('#secret').classList.add('on'); tick();
+}
+$('#secClose').onclick = () => $('#secret').classList.remove('on');
+
+// ——— задания ———
+function openTask(t) {
+  curTask = t;
+  $('#mgComp').textContent = t.comp; $('#mgTitle').textContent = t.title;
+  const body = $('#mgBody'); body.innerHTML = '';
+  $('#mg').classList.add('on');
+  MG[t.type](body, async (answer) => {
+    const ok = await act('task', { taskId: t.id, answer });
+    if (ok) { buzz([40, 40, 120]); body.innerHTML = '<div class="big" style="color:var(--green)">✓</div><div>Готово</div>'; setTimeout(() => { if (curTask === t) { $('#mg').classList.remove('on'); curTask = null; } }, 700); }
+    return ok;
+  }, t);
+}
+$('#mgClose').onclick = () => { $('#mg').classList.remove('on'); curTask = null; };
+
+function keypad(box, hint, onOk) {
+  let v = '';
+  box.innerHTML = `<div class="muted center">${hint}</div><div class="slots">${'<span></span>'.repeat(4)}</div>
+    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-n="${n}">${n}</button>`).join('')}<button data-n="del">⌫</button><button data-n="0">0</button><button class="ok" data-n="ok">OK</button></div>`;
+  const draw = () => box.querySelectorAll('.slots span').forEach((s, i) => (s.textContent = v[i] || ''));
+  box.querySelectorAll('[data-n]').forEach((b) => (b.onclick = async () => {
+    const n = b.dataset.n;
+    if (n === 'del') v = v.slice(0, -1);
+    else if (n === 'ok') { if (v.length === 4) { const ok = await onOk(v); if (!ok) { v = ''; draw(); } } return; }
+    else if (v.length < 4) v += n;
+    buzz(10); draw();
+  }));
+}
+
+function openPump(comp) {
+  curTask = null;
+  $('#mgComp').textContent = comp; $('#mgTitle').textContent = 'Откачать воду';
+  const box = $('#mgBody'); $('#mg').classList.add('on');
+  let taps = 0; const need = 15;
+  box.innerHTML = `<div class="muted center">Жмите, чтобы запустить насосы. Нужно ${2} человека.</div><div class="ring blue" id="pr"><div>КАЧАТЬ</div></div>`;
+  const ring = box.querySelector('#pr');
+  ring.onpointerdown = async () => {
+    if (taps >= need) return; taps++; ring.style.setProperty('--p', (taps / need * 100) + '%'); buzz(8);
+    if (taps < need) return;
+    if (S.me.role === 'spy') {
+      box.innerHTML = `<div class="center"><b class="spy">Только вы видите этот выбор</b></div><button style="width:100%" id="real">Откачать по-настоящему</button><button class="red" style="width:100%" id="fake">Сделать вид</button><p class="muted center" style="font-size:.9em">Инженер увидит, что вы только делали вид.</p>`;
+      box.querySelector('#real').onclick = async () => { if (await act('pump', { comp })) $('#mg').classList.remove('on'); };
+      box.querySelector('#fake').onclick = async () => { if (await act('pump', { comp, fake: true })) $('#mg').classList.remove('on'); };
+    } else if (await act('pump', { comp })) $('#mg').classList.remove('on');
+  };
+}
+
+const MG = {
+  pair(box, done, t) {
+    box.innerHTML = `<div class="center">Ваш код для <b>${esc(t.partner)}</b> — покажите ему экран:</div><div class="pc">${esc(S.me.pairCode)}</div><div id="kp" style="display:flex;flex-direction:column;align-items:center;gap:12px"></div>`;
+    keypad(box.querySelector('#kp'), `Введите код с экрана <b>${esc(t.partner)}</b>`, done);
+  },
+  code(box, done) { keypad(box, 'Введите <b>код шлюза</b> с главного экрана', done); },
+  course(box, done) {
+    let v = Math.floor(Math.random() * 72) * 5;
+    box.innerHTML = `<div class="muted center">Выставьте <b>курс</b>, указанный на главном экране</div><div class="dial" id="dv"></div>
+      <input type="range" min="0" max="355" step="5" id="rng"><div class="row"><button class="ghost" data-d="-5">−5</button><button class="ghost" data-d="5">+5</button></div><button id="ok" style="width:min(86vw,360px)">Подтвердить курс</button>`;
+    const dv = box.querySelector('#dv'), rng = box.querySelector('#rng');
+    const draw = () => { dv.textContent = String(v).padStart(3, '0') + '°'; rng.value = v; };
+    rng.oninput = () => { v = Number(rng.value); draw(); };
+    box.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { v = (v + Number(b.dataset.d) + 360) % 360; draw(); }));
+    box.querySelector('#ok').onclick = () => done(v);
+    draw();
+  },
+  wires(box, done) {
+    const cols = ['#ff4d5e', '#ffca3a', '#1fb6ff', '#47f5a2'];
+    const L = shuffleA(cols.slice()), R = shuffleA(cols.slice());
+    let sel = null; const linked = new Set();
+    box.innerHTML = `<div class="muted center">Соедините кабели одного цвета: нажмите слева, потом справа</div><svg viewBox="0 0 300 300" style="width:min(86vw,340px)"></svg>`;
+    const svg = box.querySelector('svg');
+    const y = (i) => 40 + i * 73;
+    const draw = () => {
+      let h = '';
+      for (const c of linked) h += `<line x1="40" y1="${y(L.indexOf(c))}" x2="260" y2="${y(R.indexOf(c))}" stroke="${c}" stroke-width="12" stroke-linecap="round"/>`;
+      if (sel) h += `<circle cx="40" cy="${y(L.indexOf(sel))}" r="30" fill="none" stroke="#fff" stroke-width="3"/>`;
+      L.forEach((c, i) => (h += `<rect x="0" y="${y(i) - 18}" width="56" height="36" rx="8" fill="${c}" data-l="${c}"/>`));
+      R.forEach((c, i) => (h += `<rect x="244" y="${y(i) - 18}" width="56" height="36" rx="8" fill="${c}" data-r="${c}"/>`));
+      svg.innerHTML = h;
+      svg.querySelectorAll('[data-l]').forEach((e) => (e.onclick = () => { if (!linked.has(e.dataset.l)) { sel = e.dataset.l; buzz(10); draw(); } }));
+      svg.querySelectorAll('[data-r]').forEach((e) => (e.onclick = () => {
+        if (!sel) return;
+        if (e.dataset.r === sel) { linked.add(sel); buzz(25); if (linked.size === 4) { sel = null; draw(); done(); return; } } else buzz([50, 30, 50]);
+        sel = null; draw();
+      }));
+    };
+    draw();
+  },
+  pressure(box, done) {
+    const z = 55 + Math.random() * 25, zh = 12;
+    let lvl = 0, holding = false, finished = false;
+    box.innerHTML = `<div class="muted center">Удерживайте кнопку и отпустите, когда давление в зелёной зоне</div>
+      <div class="gauge"><div class="zone" style="bottom:${z}%;height:${zh}%"></div><div class="lvl" id="lv"></div></div>
+      <div id="st" class="muted">&nbsp;</div><button id="pump" style="width:min(86vw,360px);padding:1.3em;font-size:1.2em">Удерживать — накачать</button>`;
+    const lv = box.querySelector('#lv'), st = box.querySelector('#st'), pump = box.querySelector('#pump');
+    let last = performance.now();
+    const loop = (t) => {
+      if (finished || !box.isConnected) return;
+      const dt = (t - last) / 1000; last = t;
+      if (holding) lvl += dt * 32;
+      if (lvl > 100) { holding = false; lvl = 0; st.textContent = 'Перегрузка! Сброс давления.'; buzz([80, 40, 80]); }
+      lv.style.height = lvl + '%';
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+    pump.addEventListener('pointerdown', (e) => { e.preventDefault(); holding = true; st.innerHTML = '&nbsp;'; });
+    const up = () => {
+      if (!holding) return; holding = false;
+      if (lvl >= z && lvl <= z + zh) { finished = true; st.textContent = 'Давление стабильно'; done(); }
+      else if (lvl > z + zh) { st.textContent = 'Слишком высоко — сброс'; lvl = 0; buzz([80, 40, 80]); }
+      else st.textContent = 'Мало — подкачайте ещё';
+    };
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((e) => pump.addEventListener(e, up));
+  },
+  sonar(box, done) {
+    let hits = 0; const need = 4;
+    box.innerHTML = `<div class="muted center">Нажимайте на цели, пока они видны на сонаре</div><div class="radar" id="rd"></div><div id="hc" style="font:800 1.3em var(--mono)">0 / ${need}</div>`;
+    const rd = box.querySelector('#rd'), hc = box.querySelector('#hc');
+    const spawn = () => {
+      if (!box.isConnected || hits >= need) return;
+      const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * 30;
+      const b = document.createElement('div'); b.className = 'blip';
+      b.style.left = 50 + Math.cos(a) * r + '%'; b.style.top = 50 + Math.sin(a) * r + '%';
+      let hit = false;
+      b.onpointerdown = () => { if (hit) return; hit = true; hits++; hc.textContent = `${hits} / ${need}`; buzz(20); b.remove(); if (hits >= need) done(); };
+      rd.appendChild(b);
+      setTimeout(() => { b.remove(); spawn(); }, hit ? 0 : 1300);
+    };
+    spawn();
+  },
+  sequence(box, done) {
+    box.innerHTML = `<div class="muted center" id="sh">Запомните сигнал…</div><div class="grid3">${Array.from({ length: 9 }, (_, i) => `<button data-i="${i}"></button>`).join('')}</div>`;
+    const btns = [...box.querySelectorAll('[data-i]')], sh = box.querySelector('#sh');
+    let seq = [], pos = 0, input = false;
+    const play = async () => {
+      input = false; seq = Array.from({ length: 4 }, () => Math.floor(Math.random() * 9)); pos = 0;
+      sh.textContent = 'Запомните сигнал…'; await sleep(600);
+      for (const i of seq) { if (!box.isConnected) return; btns[i].classList.add('lit'); await sleep(450); btns[i].classList.remove('lit'); await sleep(180); }
+      sh.textContent = 'Повторите'; input = true;
+    };
+    btns.forEach((b) => (b.onclick = async () => {
+      if (!input) return;
+      const i = Number(b.dataset.i);
+      b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 150);
+      if (i === seq[pos]) { pos++; buzz(10); if (pos === seq.length) { input = false; done(); } }
+      else { input = false; sh.textContent = 'Ошибка! Ещё раз'; buzz([80, 40, 80]); await sleep(700); play(); }
+    }));
+    play();
+  },
+  switches(box, done) {
+    const n = 6, target = Array.from({ length: n }, () => Math.random() < .5);
+    let cur = target.map((v) => v);
+    while (cur.every((v, i) => v === target[i])) cur = cur.map(() => Math.random() < .5);
+    box.innerHTML = `<div class="muted center">Переключите рубильники так, чтобы они совпали с лампами: горит — вверх</div><div class="sw"></div>`;
+    const sw = box.querySelector('.sw');
+    const draw = () => {
+      sw.innerHTML = target.map((t, i) => `<div class="col"><div class="lamp ${t ? 'on' : ''}"></div><button class="toggle ${cur[i] ? 'up' : ''}" data-i="${i}"><i></i></button></div>`).join('');
+      sw.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { const i = Number(b.dataset.i); cur[i] = !cur[i]; buzz(10); draw(); if (cur.every((v, k) => v === target[k])) done(); }));
+    };
+    draw();
+  },
+};
+function shuffleA(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// ——— аварии и приказы ———
+function evStatus() {
+  const ev = S.event, el = $('#evStatus'); if (!ev || !el) return;
+  const eng = S.me.special === 'engineer' && ev.parts;
+  if (ev.type === 'reactor') el.innerHTML = `<div class="holdbar">${Array.from({ length: ev.holdNeed }, (_, i) => `<i class="${i < ev.hold ? 'on' : ''}"></i>`).join('')}</div><div class="muted center" style="margin-top:8px">Держат: ${ev.holders.length ? ev.holders.map(esc).join(', ') : 'никто'}</div>`;
+  else if (ev.type === 'silence') el.innerHTML = S.me.repaired ? '<b class="spy">Вы нарушили тишину!</b>' : (ev.violators.length ? 'Уже нарушили: ' + ev.violators.map(esc).join(', ') : '');
+  else el.innerHTML = `Нужно ${ev.need} · засчитано ${ev.real}${eng ? '<div class="eng" style="margin-top:6px">' + engList(ev.parts) + '</div>' : (ev.names.length ? '<div class="muted">' + ev.names.map(esc).join(', ') + '</div>' : '')}`;
+}
+function openEvent() {
+  const ev = S.event; if (!ev) return;
+  if (evShownFor === ev.id && $('#ev').classList.contains('on')) return;
+  evShownFor = ev.id;
+  $('#mg').classList.remove('on'); $('#secret').classList.remove('on');
+  const m = $('#ev'); m.className = 'modal on ' + (ev.type === 'alarm' ? '' : ev.type);
+  $('#evTitle').textContent = { alarm: '🚨 ', order: '📡 ', reactor: '☢ ', silence: '🤫 ' }[ev.type] + ev.title;
+  $('#evClose').style.display = ev.type === 'silence' ? 'none' : '';
+  const body = $('#evBody');
+  const spyChoice = (send) => {
+    body.innerHTML = `<div class="center"><b class="spy">Только вы видите этот выбор</b></div>
+      <button style="width:100%" id="real">${ev.type === 'alarm' ? 'Починить по-настоящему' : 'Выполнить по-настоящему'}</button>
+      <button class="red" style="width:100%" id="fake">Сделать вид (саботаж)</button>
+      <p class="muted center" style="font-size:.9em">Ваше имя появится на экране в любом случае. Но экран покажет, сколько ремонтов сработало, а инженер видит всё.</p>`;
+    body.querySelector('#real').onclick = async () => { if (await send(false)) m.classList.remove('on'); };
+    body.querySelector('#fake').onclick = async () => { if (await send(true)) m.classList.remove('on'); };
+  };
+  const finish = async (answer) => {
+    const send = (fake) => act('repair', { answer, fake });
+    if (S.me.role === 'spy') { spyChoice(send); return true; }
+    const ok = await send(false);
+    if (ok) m.classList.remove('on');
+    return ok;
+  };
+  if (ev.type === 'alarm') {
+    let taps = 0; const need = 18;
+    body.innerHTML = `<div class="center"><b>${esc(ev.comp)}</b><br><span class="muted">Быстро жмите, чтобы устранить аварию</span></div><div class="ring" id="ring"><div>ЧИНИТЬ</div></div><div id="evStatus" class="center"></div>`;
+    const ring = body.querySelector('#ring');
+    ring.onpointerdown = () => { if (taps >= need) return; taps++; ring.style.setProperty('--p', (taps / need * 100) + '%'); buzz(8); if (taps >= need) finish(); };
+  } else if (ev.type === 'order') {
+    body.innerHTML = '<div id="kp" style="display:flex;flex-direction:column;align-items:center;gap:12px"></div><div id="evStatus" class="center"></div>';
+    keypad(body.querySelector('#kp'), `Введите <b>код приказа</b> с главного экрана`, finish);
+  } else if (ev.type === 'reactor') {
+    body.innerHTML = `<div class="center muted">Удерживайте кнопку. Нужно, чтобы двое держали одновременно ${ev.holdNeed} секунд.</div><button class="hold" id="hold">ДЕРЖАТЬ</button><div id="evStatus"></div>
+      ${S.me.role === 'spy' ? '<p class="muted center" style="font-size:.9em">Шпиону выгодно отпустить в последний момент…</p>' : ''}`;
+    const hb = body.querySelector('#hold');
+    let on = false;
+    const set = (v) => { if (on === v) return; on = v; hb.classList.toggle('on', v); hb.textContent = v ? 'ДЕРЖУ…' : 'ДЕРЖАТЬ'; post('/sub/api/act', { token, room, type: 'hold', on: v }); if (v) buzz(20); };
+    hb.addEventListener('pointerdown', (e) => { e.preventDefault(); set(true); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => hb.addEventListener(t, () => set(false)));
+    hb.addEventListener('contextmenu', (e) => e.preventDefault());
+    m._release = () => set(false);
+  } else if (ev.type === 'silence') {
+    body.innerHTML = `<div class="shh" id="shh">🤫</div><div class="big center" style="font-size:1.6em">Не трогайте телефон!</div><div class="muted center">Рядом враг. Любое касание экрана — шум.</div><div id="evStatus" class="center"></div>
+      ${S.me.role === 'spy' ? '<p class="muted center" style="font-size:.9em">Шпион может нашуметь нарочно: корпус −10%, но вас увидят.</p>' : ''}`;
+    let sent = false;
+    m.onpointerdown = () => { if (sent || !S.event || S.event.type !== 'silence') return; sent = true; post('/sub/api/act', { token, room, type: 'silenceTouch' }); buzz([200, 80, 200]); };
+  }
+  if (ev.type !== 'silence') m.onpointerdown = null;
+  evStatus();
+}
+$('#evClose').onclick = () => { if ($('#ev')._release) $('#ev')._release(); evDismissed = S.event ? S.event.id : null; $('#ev').classList.remove('on'); evShownFor = null; lastKey = ''; render(); };
+
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120e24">
+<title>Игры для компании</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { min-height: 100dvh; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 6vh 20px 40px; }
+  h1 { font-size: clamp(30px, 5vw, 52px); margin: 0 0 .2em; color: var(--gold); }
+  .lead { color: var(--muted); margin: 0 0 2.2em; font-size: 1.05em; }
+  .join { display: flex; gap: 10px; max-width: 520px; margin-bottom: 3em; }
+  .join input { flex: 1; min-width: 0; font: inherit; font-size: 1.3em; padding: .7em 1em; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); text-transform: uppercase; letter-spacing: .2em; outline: none; }
+  .join input:focus { border-color: var(--gold); }
+  .join button { font-size: 1.1em; }
+  h2 { font-size: 1.1em; color: var(--muted); font-family: var(--sans); font-weight: 600; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 1em; }
+  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .game { display: block; text-decoration: none; color: var(--text); border-radius: 22px; padding: 26px; border: 1px solid var(--line); position: relative; overflow: hidden; min-height: 210px; transition: transform .15s, border-color .15s; }
+  .game:hover { transform: translateY(-3px); border-color: rgba(255,255,255,.35); }
+  .game h3 { font-family: var(--serif); font-size: 2em; margin: 0 0 .3em; font-weight: 600; }
+  .game p { margin: 0 0 1.2em; color: rgba(255,255,255,.78); line-height: 1.45; max-width: 30em; }
+  .game .go { display: inline-block; background: rgba(255,255,255,.14); padding: .55em 1em; border-radius: 12px; font-weight: 600; }
+  .g1 { background: radial-gradient(500px 300px at 100% 0%, #6b3fa0 0%, transparent 70%), #1d1738; }
+  .g2 { background: radial-gradient(500px 300px at 100% 0%, #0f6e8c 0%, transparent 70%), linear-gradient(180deg, #0b2a3d, #061521); }
+  .meta { font-size: .9em; color: var(--muted); margin-top: .8em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Игры для компании</h1>
+  <p class="lead">Поле — на ноутбуке или телевизоре, игроки — со своих телефонов.</p>
+
+  <h2>Я игрок</h2>
+  <form class="join" id="joinForm">
+    <input id="code" maxlength="4" placeholder="КОД" autocomplete="off" autocapitalize="characters" aria-label="Код комнаты">
+    <button type="submit">Войти</button>
+  </form>
+
+  <h2>Открыть игровое поле (на ноутбуке)</h2>
+  <div class="games">
+    <a class="game g1" href="/tv"><h3>Грёзы</h3><p>Игра на ассоциации. Ведущий загадывает карту, остальные подкладывают похожие и угадывают, какая из них ведущего.</p><span class="go">Открыть поле →</span><div class="meta">3–8 игроков · 30–60 минут</div></a>
+    <a class="game g2" href="/sub/tv"><h3>Глубина</h3><p>Атомная подводная лодка, задания экипажа и шпионы на борту. Чините аварии, ищите диверсантов и выпускайте подозреваемых через торпедный аппарат.</p><span class="go">Открыть поле →</span><div class="meta">4–15 игроков · 15–30 минут</div></a>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
+async function go(code) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (code.length !== 4) return toast('Код комнаты — 4 латинские буквы с экрана игры');
+  const r = await fetch('/api/which?code=' + code).then((r) => r.json()).catch(() => ({ error: 'Нет связи с сервером' }));
+  if (r.error) return toast(r.error);
+  location.href = r.url;
+}
+$('#joinForm').onsubmit = (e) => { e.preventDefault(); go($('#code').value); };
+const r = new URLSearchParams(location.search).get('r');
+if (r) { $('#code').value = r; go(r); }
+</script>
+</body>
+</html>
