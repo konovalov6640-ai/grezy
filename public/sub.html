@@ -62,7 +62,9 @@
   .mhead { display: flex; align-items: center; gap: .6em; }
   .mhead .grow { flex: 1; }
   .mhead button { padding: .45em .8em; }
-  .mbody { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 0; }
+  .mbody { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #secBody { justify-content: flex-start !important; padding-bottom: 30px; }
+  #secBody > * { flex-shrink: 0; }
   #ev { background: rgba(40,4,10,.97); }
   #ev.order { background: rgba(40,26,4,.97); }
   /* мини-игры */
@@ -118,6 +120,10 @@
   textarea { width: 100%; font: inherit; font-size: 1.1em; padding: .8em 1em; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--text); outline: none; resize: none; user-select: text; -webkit-user-select: text; }
   .jk { display: block; width: 100%; text-align: left; margin: .4em 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 600; }
   .jk.on { border-color: #f15bb5; box-shadow: 0 0 0 2px #f15bb5 inset; }
+  #deadOv { position: fixed; inset: 0; z-index: 50; background: rgba(20,0,4,.97); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+  #deadOv.on { display: flex; }
+  .room2 { display: flex; align-items: center; gap: .6em; width: 100%; text-align: left; margin: .3em 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 600; padding: .7em 1em; }
+  .room2.here { border-color: var(--red); box-shadow: 0 0 0 2px var(--red) inset; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%); background: #0d2b3a; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
 </style>
 </head>
@@ -127,6 +133,7 @@
 <div class="bottom" id="bottom" style="display:none"></div>
 <div class="modal" id="mg"><div class="mhead"><div><small class="muted" id="mgComp"></small><div style="font-weight:800" id="mgTitle"></div></div><span class="grow"></span><button class="ghost" id="mgClose">✕</button></div><div class="mbody" id="mgBody"></div></div>
 <div class="modal" id="ev"><div class="mhead"><div style="font-weight:900;font-size:1.2em" id="evTitle"></div><span class="grow"></span><span id="evTimer" style="font:800 1.3em var(--mono)"></span><button class="ghost" id="evClose">Позже</button></div><div class="mbody" id="evBody"></div></div>
+<div id="deadOv"><div style="font-size:5em">☠</div><h2>Вас устранили</h2><p style="font-size:1.15em">Не подавайте вида! Никто пока не знает. Продолжайте тыкать в телефон как ни в чём не бывало — тело найдут позже.</p><p class="muted">Ваши задания всё ещё помогают экипажу, но ремонты больше не засчитываются. Голосовать после находки тела вы не сможете.</p><button id="deadOk" style="width:100%">Понятно 🤫</button></div>
 <div class="modal" id="secret"><div class="mhead"><b>🔒 Секретно</b><span class="grow"></span><button class="ghost" id="secClose">✕</button></div><div class="mbody" id="secBody" style="justify-content:flex-start;padding-top:4vh"></div></div>
 
 <script>
@@ -203,6 +210,9 @@ document.addEventListener('pointerdown', () => {
   const t = Date.now(); if (t - lastPing < 2500) return; lastPing = t;
   post('/sub/api/act', { token, room, type: 'activity' });
 }, true);
+let killedShown = false;
+document.getElementById('deadOk').onclick = () => document.getElementById('deadOv').classList.remove('on');
+function sendLoc(comp) { post('/sub/api/act', { token, room, type: 'loc', comp }); }
 function closeAll() { ['#mg', '#ev', '#secret'].forEach((s) => $(s).classList.remove('on')); curTask = null; }
 function onChange(prev) {
   if (!prev || prev.phase !== S.phase) {
@@ -211,6 +221,8 @@ function onChange(prev) {
     if (S.phase === 'meeting') buzz([200, 100, 200]);
   }
   if (S.event && (!prev || !prev.event || prev.event.id !== S.event.id)) { evDismissed = null; buzz([300, 100, 300, 100, 300]); }
+  if (S.me.killed && !killedShown && S.phase === 'watch') { killedShown = true; closeAll(); $('#deadOv').classList.add('on'); buzz([500, 200, 500]); }
+  if (!S.me.killed) killedShown = false;
   if (!S.event || (prev && prev.event && S.event.id !== prev.event.id)) { const m = $('#ev'); if (m._release) { m._release(); m._release = null; } m.onpointerdown = null; m.classList.remove('on'); evShownFor = null; }
   if (curTask && !S.me.tasks.find((t) => t.id === curTask.id && !t.done)) { $('#mg').classList.remove('on'); curTask = null; }
 }
@@ -231,12 +243,14 @@ function setBottom(html) { const b = $('#bottom'); b.innerHTML = html || ''; b.s
 function meters() {
   return `<div class="meters"><div>Миссия ${Math.floor(S.progress)}%<div class="bar"><i style="width:${S.progress}%"></i></div></div><div>Корпус ${S.hull}%<div class="bar"><i class="hull" style="width:${S.hull}%"></i></div></div></div>`;
 }
+let lastHuntKey = '';
 function render() {
   const me = S.me;
+  if ($('#secret').classList.contains('on') && (S.hunt || me.special === 'medic')) { const hk = JSON.stringify([S.hunt, me.killMsg, me.saved, me.protectUsed, S.phase]); if (hk !== lastHuntKey) { lastHuntKey = hk; openSecret(); } }
   $('#top').style.display = 'flex';
   $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
   rb.style.display = me.role ? '' : 'none';
-  const key = JSON.stringify([S.phase, me, S.players, S.event && [S.event.id, S.event.real, S.event.names, S.event.violators], S.progress, S.hull, S.voteResult, S.ejected, S.winner, voteSel, S.mates, S.flooded, S.lastEvent, S.obj, S.joke]);
+  const key = JSON.stringify([S.phase, me, S.players, S.event && [S.event.id, S.event.real, S.event.names, S.event.violators], S.progress, S.hull, S.voteResult, S.ejected, S.winner, voteSel, S.mates, S.flooded, S.lastEvent, S.obj, S.joke, S.bodyFound]);
   tick(); evStatus();
   if (key === lastKey) return;
   const ae = document.activeElement;
@@ -267,7 +281,7 @@ function render() {
       <div class="rolecard" id="rc"><div class="muted">👆 Нажмите и удерживайте</div></div>`;
     const rc = $('#rc');
     const on = () => { rc.className = 'rolecard shown ' + me.role; rc.innerHTML = me.role === 'spy'
-      ? `<div><div class="big spy">ШПИОН</div><p>Мешайте экипажу и не выдайте себя. Ваши задания — только для вида.</p>${S.mates.length ? `<p>Сообщники: <b>${S.mates.map((x) => esc(x.name)).join(', ')}</b></p>` : '<p>Вы действуете в одиночку.</p>'}<p class="muted">Диверсии и тайная цель — в разделе «🔒 Секретно».</p></div>`
+      ? `<div><div class="big spy">ШПИОН</div><p>Мешайте экипажу и не выдайте себя. Ваши задания — только для вида.${S.settings.hunt ? ' Со второй вахты можно тайно устранять — в «🔒 Секретно».' : ''}</p>${S.mates.length ? `<p>Сообщники: <b>${S.mates.map((x) => esc(x.name)).join(', ')}</b></p>` : '<p>Вы действуете в одиночку.</p>'}<p class="muted">Диверсии и тайная цель — в разделе «🔒 Секретно».</p></div>`
       : `<div><div class="big crewc">ЭКИПАЖ</div>${me.specialInfo ? `<p style="font-size:1.3em;font-weight:900;color:var(--amber);margin:.4em 0">${esc(me.specialInfo.name)}</p><p>${esc(me.specialInfo.text)}</p><p class="muted">Способность — в разделе «🔒 Секретно».</p>` : '<p>Выполняйте задания, чините аварии и вычислите шпионов.</p>'}</div>`; buzz(); };
     const offf = () => { rc.className = 'rolecard'; rc.innerHTML = '<div class="muted">👆 Нажмите и удерживайте</div>'; };
     rc.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach((e) => rc.addEventListener(e, offf));
@@ -283,6 +297,7 @@ function render() {
     else if (ev && ev.type === 'show') html += `<div class="card" style="border-color:#f15bb5">🎭 <b>Приказ штаба:</b> ${esc(ev.title)}<br><span class="muted">Выполняйте! Подтверждает ${esc(ev.confirmer)}.</span></div>`;
     if (ev && canEngFix(ev)) html += `<div class="card" style="border-color:var(--amber)">🛠 Аварийный ремонт станет доступен в последние ${S.engWindow} секунд.${engFixHtml(ev)}</div>`;
     else if (ev && me.alive && (ev.type === 'alarm' || ev.type === 'order')) html += `<div class="card" style="border-color:var(--green)">✓ Вы участвуете. Засчитано ${ev.real} из ${ev.need}.</div>`;
+    if (me.killed && !ghost) html += `<div class="card" style="border-color:var(--red);background:rgba(255,77,94,.12)">☠ <b>Вы тайно устранены.</b> Делайте вид, что играете, — тело ещё не нашли.</div>`;
     if (ghost) html += me.role === 'spy' ? `<div class="card">🌊 Вас выпустили через торпедный аппарат. Наблюдайте за игрой.</div>` : `<div class="card">🌊 Вы за бортом, но связь с лодкой есть: ваши задания всё ещё помогают экипажу.</div>`;
     if (ghost && !me.hintUsed) html += `<button class="ghost" id="hintBtn" style="width:100%;margin:.3em 0">🤿 Передать подсказку водолаза (один раз)</button>`;
     html += meters();
@@ -315,7 +330,8 @@ function render() {
     return;
   }
   if (S.phase === 'meeting') {
-    app.innerHTML = reactBar() + jokeBlock() + `<h2>📢 Собрание</h2><p>${S.caller ? `<b>${esc(S.caller)}</b> созвал(а) экстренное собрание.` : 'Вахта окончена.'} Обсудите, кто ведёт себя подозрительно — журнал вахты на главном экране.</p>
+    const bf = S.bodyFound;
+    app.innerHTML = reactBar() + (bf ? `<div class="card" style="border-color:var(--red)">☠ <b>Найдено тело: ${esc(bf.name)}</b> — ${esc(bf.comp)}${bf.finder ? ` (нашёл(ла) ${esc(bf.finder)})` : ''}<br><span class="muted">Датчики отсека: ${bf.sensors.length ? bf.sensors.map(esc).join(', ') : 'никого'}</span></div>` : '') + jokeBlock() + `<h2>📢 Собрание</h2><p>${bf ? 'Найдено тело — экстренное собрание.' : S.caller ? `<b>${esc(S.caller)}</b> созвал(а) экстренное собрание.` : 'Вахта окончена.'} Обсудите, кто ведёт себя подозрительно — журнал вахты на главном экране.</p>
       <p class="muted">Голосование начнётся через <b data-live></b></p>${meters()}
       <div class="chips">${S.players.map((p) => `<span class="chip ${p.alive ? '' : 'dead'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
       ${!me.alive && !me.hintUsed ? '<button class="ghost" id="hintBtn" style="width:100%">🤿 Передать подсказку водолаза (один раз)</button>' : ''}`;
@@ -377,6 +393,22 @@ function tick() {
 setInterval(tick, 250);
 
 // ——— секретная панель (у всех одинаковая кнопка) ———
+function huntHtml() {
+  const h = S.hunt; if (!h) return '';
+  let x = `<div class="card" style="width:100%;border-color:var(--red)"><b>🔪 Охота</b>`;
+  if (S.me.killMsg) x += `<div style="margin:.4em 0"><b>${esc(S.me.killMsg)}</b></div>`;
+  if (!h.active) x += `<div class="muted">Охота начнётся со второй вахты.</div></div>`;
+  else if (h.used) x += `<div class="muted">В эту вахту ваша команда уже нападала. Следующая попытка — в следующую вахту.</div></div>`;
+  else {
+    x += `<div class="muted" style="margin:.3em 0">Перейдите в отсек, где кто-то работает. Устранить можно только того, кто сейчас в вашем отсеке. Датчики запомнят, что вы там были.</div>`;
+    x += h.rooms.map((r) => `<button class="room2 ${h.myLoc === r.comp ? 'here' : ''}" data-move="${esc(r.comp)}"><span style="flex:1">${h.myLoc === r.comp ? '📍 ' : ''}${esc(r.comp)}</span><span class="muted">${r.names.length ? r.names.length + ' чел.' : '—'}</span></button>`).join('');
+    const here = h.rooms.find((r) => r.comp === h.myLoc);
+    if (here && here.names.length) x += `<div style="margin-top:.6em">Рядом с вами:</div>` + here.names.map((n) => `<button class="red" style="width:100%;margin-top:6px" data-kill="${n.id}" data-name="${esc(n.name)}">🔪 Устранить ${esc(n.name)}</button>`).join('');
+    else if (h.myLoc) x += `<div class="muted" style="margin-top:.6em">В вашем отсеке сейчас никого.</div>`;
+    x += '</div>';
+  }
+  return x;
+}
 function needsMe(ev) {
   const me = S.me;
   if (!me.alive) return false;
@@ -401,6 +433,7 @@ function openSecret() {
     const o = S.obj;
     b.innerHTML = `<div class="card" style="width:100%;border-color:var(--red)"><b class="spy">Вы — шпион.</b> ${S.mates.length ? 'Сообщники: ' + S.mates.map((m) => `<b>${esc(m.name)}</b>${m.alive ? '' : ' (за бортом)'}`).join(', ') : 'Вы действуете в одиночку.'}<br><span class="muted">Задания в списке — для вида. Можно выдавать себя за акустика, инженера или капитана. Осторожно: экран показывает, сколько ремонтов реально засчитано.</span></div>
       ${o ? `<div class="card" style="width:100%"><b>🎯 Тайная цель:</b> ${esc(o.text)}<br>${o.done ? '<b class="spy">Выполнена! Корпус −15%</b>' : `Прогресс: ${o.count} / ${o.need}. Награда — корпус −15%.`}</div>` : ''}
+      ${huntHtml()}
       ${S.phase === 'watch' && me.alive ? `
       <div style="width:100%"><select id="sabComp">${S.comps.map((c) => `<option ${o && o.comp === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       <button class="red" data-sab="alarm" style="width:100%">💥 Устроить аварию в выбранном отсеке<br><small style="font-weight:500">35 с на ремонт, иначе корпус −20% и отсек затопит</small></button>
@@ -408,6 +441,8 @@ function openSecret() {
       <button class="ghost" data-sab="silent" style="width:100%">🔧 Тихая диверсия<br><small style="font-weight:500">миссия −5%; датчики покажут, чьи телефоны были активны</small></button>
       <div class="muted" id="sabCd"></div>` : '<p class="muted">Диверсии доступны во время вахты.</p>'}`;
     b.querySelectorAll('[data-sab]').forEach((x) => (x.onclick = async () => { if (await act('sab', { kind: x.dataset.sab, comp: $('#sabComp') && $('#sabComp').value })) $('#secret').classList.remove('on'); }));
+    b.querySelectorAll('[data-move]').forEach((x) => (x.onclick = async () => { if (await act('move', { comp: x.dataset.move })) setTimeout(openSecret, 250); }));
+    b.querySelectorAll('[data-kill]').forEach((x) => (x.onclick = async () => { if (confirm(`Устранить ${x.dataset.name}? Нападение одно за вахту на всю команду шпионов.`)) { await act('kill', { target: Number(x.dataset.kill) }); setTimeout(openSecret, 300); } }));
   } else {
     const sp = me.special, info = me.specialInfo;
     let ab = '';
@@ -416,7 +451,11 @@ function openSecret() {
       else if (!me.alive) ab = '<p class="muted">Вы за бортом — способность потеряна.</p>';
       else if (S.phase === 'watch' || S.phase === 'meeting' || S.phase === 'vote') ab = `<p>Кого проверить? Это можно сделать <b>один раз</b>.</p>${others.map((p) => `<button class="vote" data-scan="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')}`;
     } else if (sp === 'engineer') ab = `<p>Аварийных ремонтов осталось: <b>${me.engFixes}</b> из 2.</p><p class="muted">Во время аварии, приказа или нестабильного реактора в последние ${S.engWindow} секунд появится кнопка «🛠 Аварийный ремонт». Она устраняет проблему сразу, даже если шпион мешает. На экране напишут «аварийная бригада», ваше имя не покажут.</p>`;
-    else if (sp === 'captain') ab = me.vetoUsed ? '<p class="muted">Вы уже использовали вето.</p>' : `<p class="muted">Во время голосования здесь появится кнопка вето.</p>${S.phase === 'vote' && me.alive ? '<button class="amber" id="vetoBtn" style="width:100%">⚖ Наложить вето — никого не выбрасывать</button>' : ''}`;
+    else if (sp === 'medic') {
+      ab = (me.saved ? `<div class="card" style="width:100%;border-color:var(--green)">💉 ${esc(me.saved)}</div>` : '') +
+        (!me.alive || me.killed ? '<p class="muted">Вы больше не можете лечить.</p>' : me.protectUsed ? `<p>Под вашей защитой в эту вахту: <b>${esc(me.shieldTarget)}</b>.</p>` :
+        `<p>Кого защитить ${S.phase === 'watch' ? 'в эту вахту' : 'в следующую вахту'}? Себя нельзя.</p>${others.map((p) => `<button class="vote" data-protect="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')}`);
+    } else if (sp === 'captain') ab = me.vetoUsed ? '<p class="muted">Вы уже использовали вето.</p>' : `<p class="muted">Во время голосования здесь появится кнопка вето.</p>${S.phase === 'vote' && me.alive ? '<button class="amber" id="vetoBtn" style="width:100%">⚖ Наложить вето — никого не выбрасывать</button>' : ''}`;
     b.innerHTML = `<div class="card" style="width:100%;border-color:var(--cyan)"><b class="crewc">Вы — член экипажа${info ? ': ' + esc(info.name) : ''}.</b><br>${info ? esc(info.text) : 'Секретных заданий у вас нет.'}</div>${ab}
       ${!sp ? `<p class="muted">Подсказки:</p><ul class="muted" style="line-height:1.5;padding-left:1.2em;margin:0">
       <li>Следите, кто откликается на аварии и сколько ремонтов реально засчитано.</li>
@@ -424,6 +463,7 @@ function openSecret() {
       <li>Если на экране «участвовало» больше, чем «засчитано», — кто-то только делал вид.</li>
       <li>Если подозреваете кого-то прямо сейчас — созовите собрание.</li></ul>` : ''}`;
     b.querySelectorAll('[data-scan]').forEach((x) => (x.onclick = async () => { const n = S.players.find((p) => p.id === Number(x.dataset.scan)); if (confirm(`Проверить ${n ? n.name : ''}? Это единственная проверка за игру.`)) { await act('scan', { target: Number(x.dataset.scan) }); setTimeout(openSecret, 300); } }));
+    b.querySelectorAll('[data-protect]').forEach((x) => (x.onclick = async () => { await act('protect', { target: Number(x.dataset.protect) }); setTimeout(openSecret, 250); }));
     const vb = $('#vetoBtn'); if (vb) vb.onclick = async () => { if (confirm('Наложить вето? В этот раз никого не выбросят. Можно один раз за игру.')) { if (await act('veto')) $('#secret').classList.remove('on'); } };
   }
   $('#secret').classList.add('on'); tick();
@@ -433,6 +473,7 @@ $('#secClose').onclick = () => $('#secret').classList.remove('on');
 // ——— задания ———
 function openTask(t) {
   curTask = t;
+  sendLoc(t.comp);
   $('#mgComp').textContent = t.comp; $('#mgTitle').textContent = t.title;
   const body = $('#mgBody'); body.innerHTML = '';
   $('#mg').classList.add('on');
@@ -460,6 +501,7 @@ function keypad(box, hint, onOk) {
 
 function openPump(comp) {
   curTask = null;
+  sendLoc(comp);
   $('#mgComp').textContent = comp; $('#mgTitle').textContent = 'Откачать воду';
   const box = $('#mgBody'); $('#mg').classList.add('on');
   let taps = 0; const need = 15;

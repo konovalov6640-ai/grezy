@@ -31,12 +31,16 @@ const SPECIALS = {
   sonar: { name: 'Акустик', text: 'Один раз за игру можете тайно узнать, шпион ли выбранный игрок.' },
   engineer: { name: 'Инженер', text: 'Дважды за игру можете мгновенно устранить аварию, приказ или реактор — но только в последние 10 секунд. На экране это выглядит как работа «аварийной бригады».' },
   captain: { name: 'Капитан', text: 'Один раз за игру можете наложить вето на голосование — тогда никого не выбросят.' },
+  medic: { name: 'Врач', text: 'Раз за вахту можете тайно защитить одного игрока от нападения шпиона. Если шпион нападёт на него — врач спасёт.' },
 };
 
 const TASKS_PER_WATCH = 4;
 const EVENT_TIME = { alarm: 35, order: 35, silence: 20, reactor: 35, cat: 15, show: 30, rollcall: 5, pitch: 30 };
 const INTRO_TIME = 38;       // длина записанного приветствия + запас
 const ENG_FIXES = 2;
+const BODY_DELAY = [20, 40];  // через сколько секунд находят тело
+const PRESENCE_TTL = 40000;   // сколько «помнится», что игрок был в отсеке
+const SENSOR_WINDOW = 60000;  // датчики отсека при находке тела
 const ENG_WINDOW = 10;       // аварийный ремонт — только в последние N секунд
 const CAT_BONUS = 2, CAT_DMG = 2, CAT_EJECT_DMG = 3, SHOW_BONUS = 3, PITCH_BONUS = 3, PITCH_DMG = 5;
 const REACTIONS = ['🤨', '😱', '🐟', '🤡', '😂', '👀', '🔥', '🫡'];
@@ -93,11 +97,12 @@ function createRoom(code) {
     code, tv: new Set(), lastActive: Date.now(),
     phase: 'lobby', // lobby | roles | watch | meeting | vote | eject | end
     players: [],
-    settings: { spies: 1, watch: 150, talk: 90, vote: 40, reveal: true, specials: true, intro: true, jokes: true },
+    settings: { spies: 1, watch: 150, talk: 90, vote: 40, reveal: true, specials: true, intro: true, jokes: true, hunt: false },
     progress: 0, hull: 100, perTask: 3, watchNo: 0, endsAt: 0,
     codes: { lock: '0000', course: 0, until: 0, prevLock: '', prevCourse: -99 },
     event: null, lastEvent: null, nextEventAt: 0,
     flooded: {}, darkUntil: 0, obj: null, veto: false, joke: null, jokeWinner: null, votePhases: 0,
+    bodies: [], bodyFound: null, presence: [], huntUsedWatch: 0,
     log: [], caller: null, voteResult: null, ejected: null, winner: null, recap: null,
   };
   rooms.set(code, R);
@@ -113,10 +118,12 @@ setInterval(() => {
   }
 }, 10 * 60e3);
 
-const alive = (R) => R.players.filter((p) => p.alive);
-const spiesAlive = (R) => R.players.filter((p) => p.alive && p.role === 'spy').length;
-const crewAlive = (R) => R.players.filter((p) => p.alive && p.role === 'crew').length;
-const freshStats = () => ({ tasks: 0, fakeTasks: 0, repairs: 0, fakes: 0, sabs: 0, meetings: 0, silenceBreaks: 0, pumps: 0, votesForSpy: 0, votesCast: 0, votesAgainst: 0, votesAny: 0, jokesWon: 0, catPets: 0, rollcallMiss: 0, engFixes: 0 });
+const live = (p) => p.alive && !p.killed;           // по-настоящему жив (с учётом тайного устранения)
+const alive = (R) => R.players.filter((p) => p.alive); // жив для всех на экране
+const living = (R) => R.players.filter(live);
+const spiesAlive = (R) => R.players.filter((p) => live(p) && p.role === 'spy').length;
+const crewAlive = (R) => R.players.filter((p) => live(p) && p.role === 'crew').length;
+const freshStats = () => ({ tasks: 0, fakeTasks: 0, repairs: 0, fakes: 0, sabs: 0, meetings: 0, silenceBreaks: 0, pumps: 0, votesForSpy: 0, votesCast: 0, votesAgainst: 0, votesAny: 0, jokesWon: 0, catPets: 0, rollcallMiss: 0, engFixes: 0, kills: 0, saves: 0, bodiesFound: 0 });
 const fill = (t, name) => t.replace(/\{n\}/g, name);
 
 // ——— состояние для клиентов ———
@@ -159,7 +166,7 @@ function baseState(R) {
     })),
     event: eventView(R.event), flooded: floodView(R), darkUntil: R.darkUntil, joke: jokeView(R, null),
     jokeWinner: R.jokeWinner ? (R.players.find((x) => x.id === R.jokeWinner) || {}).name : null,
-    lastEvent: le, log: ended ? R.log.slice() : R.log.slice(-7), caller: R.caller, voteResult: R.voteResult,
+    lastEvent: le, log: ended ? R.log.slice() : R.log.slice(-7), caller: R.caller, voteResult: R.voteResult, bodyFound: R.bodyFound,
     ejected: R.ejected, winner: R.winner, recap: ended ? R.recap : null, vetoed: R.veto,
   };
 }
@@ -184,16 +191,44 @@ function phoneState(R, p) {
     holding: R.event && R.event.type === 'reactor' ? R.event.holders.has(p.id) : false,
     pumped: Object.entries(R.flooded).filter(([, f]) => f.parts.some((x) => x.name === p.name)).map(([c]) => c),
     scan: p.scan, scanUsed: p.scanUsed, vetoUsed: p.vetoUsed, hintUsed: p.hintUsed, engFixes: p.engFixes,
+    killed: !!p.killed, killMsg: p.killMsg || null, shieldTarget: p.shieldTarget || null, protectUsed: p.protectWatch === protectWatchFor(R), saved: p.savedMsg || null,
     confirmer: R.event && R.event.type === 'show' && R.event.confirmerId === p.id,
     called: R.event && R.event.type === 'rollcall' && R.event.targetId === p.id,
     stats: p.stats,
   };
   s.mates = started && p.role === 'spy' ? R.players.filter((x) => x.role === 'spy' && x !== p).map((x) => ({ name: x.name, color: x.color, alive: x.alive })) : [];
   s.obj = started && p.role === 'spy' && R.obj ? R.obj : null;
+  if (started && p.role === 'spy' && R.settings.hunt) {
+    const now = Date.now();
+    s.hunt = {
+      active: R.phase === 'watch' && R.watchNo >= 2 && live(p), used: R.huntUsedWatch === R.watchNo, fromWatch: 2, myLoc: p.loc || null,
+      rooms: COMPS.map((c) => ({ comp: c, names: R.players.filter((x) => live(x) && x.role === 'crew' && x.loc === c && now - x.locAt < PRESENCE_TTL).map((x) => ({ id: x.id, name: x.name })) })),
+    };
+  }
   s.comps = COMPS;
   s.reactions = REACTIONS;
   s.engWindow = ENG_WINDOW;
   return s;
+}
+
+const protectWatchFor = (R) => (R.phase === 'watch' ? R.watchNo : R.watchNo + 1);
+function markPresence(R, p, comp) {
+  const now = Date.now();
+  p.loc = comp; p.locAt = now;
+  R.presence.push({ name: p.name, comp, t: now });
+  R.presence = R.presence.filter((x) => now - x.t < 3 * 60000);
+}
+function discoverBody(R, b, finder) {
+  b.found = true;
+  const v = R.players.find((x) => x.id === b.victimId);
+  if (!v) return;
+  v.alive = false;
+  const now = Date.now();
+  const aliveNames = new Set(R.players.filter((x) => x.alive).map((x) => x.name));
+  const sensors = [...new Set(R.presence.filter((x) => x.comp === b.comp && x.t >= b.killedAt - SENSOR_WINDOW && x.t <= now && x.name !== v.name && aliveNames.has(x.name)).map((x) => x.name))];
+  R.bodyFound = { name: v.name, color: v.color, comp: b.comp, finder: finder ? finder.name : null, sensors };
+  if (finder) finder.stats.bodiesFound++;
+  log(R, `☠ ${finder ? finder.name + ' нашёл(ла)' : 'Обход обнаружил'} тело: ${v.name} — ${b.comp}. Датчики отсека за последнюю минуту: ${sensors.length ? sensors.join(', ') : 'никого'}.`, 'bad');
 }
 
 function sendTo(res, obj) { try { res.write('data: ' + JSON.stringify(obj) + '\n\n'); } catch { /* */ } }
@@ -250,35 +285,35 @@ function startGame(R) {
   order.forEach((p, i) => { p.role = i < s ? 'spy' : 'crew'; p.special = null; });
   if (R.settings.specials) {
     const crew = shuffle(order.filter((p) => p.role === 'crew'));
-    const list = [];
-    if (crew.length >= 3) list.push('sonar');
-    if (crew.length >= 4) list.push('engineer');
-    if (crew.length >= 5) list.push('captain');
+    const pool = R.settings.hunt ? ['sonar', 'medic', 'engineer', 'captain'] : ['sonar', 'engineer', 'captain'];
+    const list = pool.slice(0, Math.max(0, crew.length - 2));
     list.forEach((sp, i) => { crew[i].special = sp; });
   }
   for (const p of R.players) {
-    Object.assign(p, { alive: true, meetings: 1, sabReadyAt: 0, tasks: [], vote: undefined, scan: null, scanUsed: false, vetoUsed: false, hintUsed: false, pairCode: null, lastTouch: 0, engFixes: ENG_FIXES, lastReact: 0, stats: freshStats() });
+    Object.assign(p, { alive: true, meetings: 1, sabReadyAt: 0, tasks: [], vote: undefined, scan: null, scanUsed: false, vetoUsed: false, hintUsed: false, pairCode: null, lastTouch: 0, engFixes: ENG_FIXES, lastReact: 0, killed: false, killMsg: null, savedMsg: null, shieldWatch: 0, shieldTarget: null, protectWatch: 0, loc: null, locAt: 0, stats: freshStats() });
   }
   R.perTask = 100 / ((n - s) * TASKS_PER_WATCH * 2.5);
-  Object.assign(R, { progress: 0, hull: 100, watchNo: 0, log: [], winner: null, event: null, lastEvent: null, voteResult: null, ejected: null, caller: null, flooded: {}, darkUntil: 0, veto: false, recap: null, joke: null, jokeWinner: null, votePhases: 0 });
+  Object.assign(R, { progress: 0, hull: 100, watchNo: 0, log: [], winner: null, event: null, lastEvent: null, voteResult: null, ejected: null, caller: null, flooded: {}, darkUntil: 0, veto: false, recap: null, joke: null, jokeWinner: null, votePhases: 0, bodies: [], bodyFound: null, presence: [], huntUsedWatch: 0 });
   R.obj = { ...makeObjective(), count: 0, done: false };
   if (R.settings.intro) { R.phase = 'intro'; R.endsAt = Date.now() + INTRO_TIME * 1000; }
   else { R.phase = 'roles'; R.endsAt = Date.now() + ROLE_TIME * 1000; }
-  log(R, `Лодка вышла в поход. На борту ${n} человек, среди них ${s === 1 ? 'один шпион' : s + ' шпиона'}.`);
+  log(R, `Лодка вышла в поход. На борту ${n} человек, среди них ${s === 1 ? 'один шпион' : s + ' шпиона'}.${R.settings.hunt ? ' Режим «Охота»: со второй вахты шпионы могут устранять.' : ''}`);
 }
 
 function toRoles(R) { R.phase = 'roles'; R.endsAt = Date.now() + ROLE_TIME * 1000; }
 
 function startWatch(R) {
   R.watchNo++;
-  R.joke = null; R.jokeWinner = null;
+  R.joke = null; R.jokeWinner = null; R.bodyFound = null;
+  for (const p of R.players) { p.killMsg = null; p.savedMsg = null; }
+  if (R.settings.hunt && R.watchNo === 2) log(R, '🔪 С этой вахты шпионы выходят на охоту. Будьте осторожны в отсеках.', 'alarm');
   R.phase = 'watch';
   R.endsAt = Date.now() + R.settings.watch * 1000;
   R.event = null; R.lastEvent = null; R.caller = null; R.voteResult = null; R.ejected = null; R.darkUntil = 0;
   // пары для «Синхронизации» — только живые
-  const living = shuffle(alive(R));
+  const lv = shuffle(alive(R));
   const partner = new Map();
-  for (let i = 0; i + 1 < living.length; i += 2) { partner.set(living[i], living[i + 1]); partner.set(living[i + 1], living[i]); }
+  for (let i = 0; i + 1 < lv.length; i += 2) { partner.set(lv[i], lv[i + 1]); partner.set(lv[i + 1], lv[i]); }
   for (const p of R.players) {
     p.vote = undefined;
     p.pairCode = code4();
@@ -296,7 +331,7 @@ function startWatch(R) {
 }
 
 function startEvent(R, type, bySpy, comp) {
-  const n = alive(R).length;
+  const n = living(R).length;
   const need = Math.max(2, Math.min(4, Math.ceil(n * 0.45)));
   let title;
   if (type === 'alarm') { comp = comp || pick(COMPS); title = ALARM_TITLES[comp]; }
@@ -315,12 +350,12 @@ function startEvent(R, type, bySpy, comp) {
   };
   const ev = R.event;
   if (type === 'show') {
-    const living = alive(R);
-    const cap = living.find((x) => x.special === 'captain');
-    const c = cap || pick(living);
+    const lv = living(R);
+    const cap = lv.find((x) => x.special === 'captain');
+    const c = cap || pick(lv);
     ev.confirmerId = c.id; ev.confirmerName = c.name;
   }
-  if (type === 'rollcall') { const t = pick(alive(R)); ev.targetId = t.id; ev.targetName = t.name; ev.title = `Матрос ${t.name}, доложить!`; }
+  if (type === 'rollcall') { const t = pick(living(R)); ev.targetId = t.id; ev.targetName = t.name; ev.title = `Матрос ${t.name}, доложить!`; }
   R.lastEvent = null;
   const txt = {
     alarm: `🚨 ${title}: ${comp}!`, order: `📡 Срочный приказ: ${title}`,
@@ -380,7 +415,8 @@ function resolveEvent(R, ok) {
   checkWin(R);
 }
 
-function startMeeting(R, caller) {
+function startMeeting(R, caller, byBody = false) {
+  for (const b of R.bodies) if (!b.found) discoverBody(R, b, null);
   const fl = Object.keys(R.flooded);
   if (fl.length) { hurt(R, FLOOD_DMG * fl.length); log(R, `🌊 Затопленные отсеки (${fl.join(', ')}) повредили корпус: −${FLOOD_DMG * fl.length}%.`, 'bad'); }
   if (checkWin(R)) return;
@@ -390,7 +426,7 @@ function startMeeting(R, caller) {
   R.event = null; R.darkUntil = 0;
   for (const p of R.players) p.vote = undefined;
   R.joke = R.settings.jokes ? { prompt: pick(JOKE_PROMPTS), stage: 'write', until: Date.now() + Math.round(R.settings.talk * 0.45) * 1000, answers: {}, votes: {}, order: [], winner: null } : null;
-  log(R, caller ? `📢 ${caller.name} созвал(а) экстренное собрание.` : `Вахта ${R.watchNo} окончена. Собрание в кают-компании.`);
+  log(R, byBody ? '📢 Экстренное собрание: найдено тело!' : caller ? `📢 ${caller.name} созвал(а) экстренное собрание.` : `Вахта ${R.watchNo} окончена. Собрание в кают-компании.`);
 }
 
 function jokeToVote(R) {
@@ -478,13 +514,16 @@ function tally(R) {
 
 function buildRecap(R) {
   const list = R.players.map((p) => ({ id: p.id, name: p.name, color: p.color, role: p.role, special: p.special ? SPECIALS[p.special].name : null, alive: p.alive, stats: p.stats }));
-  const crewScore = (x) => x.stats.tasks + x.stats.repairs * 2 + x.stats.pumps * 2 + x.stats.votesForSpy * 2 - x.stats.silenceBreaks;
-  const spyScore = (x) => x.stats.sabs * 2 + x.stats.fakes * 2 + (x.alive ? 3 : 0);
+  const crewScore = (x) => x.stats.tasks + x.stats.repairs * 2 + x.stats.pumps * 2 + x.stats.votesForSpy * 2 + x.stats.saves * 3 + x.stats.bodiesFound - x.stats.silenceBreaks;
+  const spyScore = (x) => x.stats.sabs * 2 + x.stats.fakes * 2 + x.stats.kills * 3 + (x.alive ? 3 : 0);
   const crew = list.filter((x) => x.role === 'crew').sort((a, b) => crewScore(b) - crewScore(a));
   const spies = list.filter((x) => x.role === 'spy').sort((a, b) => spyScore(b) - spyScore(a));
   const titles = [];
   const top = (arr, f, min = 1) => { let b = null; for (const x of arr) if (f(x) >= min && (!b || f(x) > f(b))) b = x; return b; };
   const add = (emoji, title, x, why) => { if (x) titles.push({ emoji, title, id: x.id, name: x.name, why }); };
+  add('🔪', 'Тихий охотник', top(list.filter((x) => x.role === 'spy'), (x) => x.stats.kills), 'устранил(а) больше всех');
+  add('💉', 'Ангел-хранитель', top(list, (x) => x.stats.saves), 'спас(ла) от нападения');
+  add('🔦', 'Следопыт', top(list, (x) => x.stats.bodiesFound), 'нашёл(ла) тело');
   add('😱', 'Главный паникёр', top(list, (x) => x.stats.silenceBreaks), 'шумел(а) в режиме тишины');
   add('🎭', 'Мастер делать вид', top(list, (x) => x.stats.fakes), 'чаще всех «чинил(а)» понарошку');
   add('🤨', 'Самый подозрительный', top(list.filter((x) => x.role === 'crew'), (x) => x.stats.votesAgainst), 'невиновен, но собрал(а) больше всех голосов');
@@ -500,11 +539,12 @@ function checkWin(R) {
   const s = spiesAlive(R), c = crewAlive(R);
   let w = null;
   if (s === 0) w = ['crew', 'Все шпионы выброшены в океан.'];
-  else if (s >= c) w = ['spies', 'Шпионов на борту столько же, сколько экипажа — лодка захвачена.'];
+  else if (s >= c) w = ['spies', R.players.some((x) => x.killed && x.alive) ? 'Шпионы тайно устранили слишком многих — лодка захвачена.' : 'Шпионов на борту столько же, сколько экипажа — лодка захвачена.'];
   else if (R.progress >= 100) w = ['crew', 'Миссия выполнена — лодка дошла до цели.'];
   else if (R.hull <= 0) w = ['spies', 'Корпус не выдержал — лодка потеряна.'];
   if (!w) return false;
   R.phase = 'end'; R.event = null; R.endsAt = 0; R.darkUntil = 0;
+  for (const x of R.players) if (x.killed) x.alive = false;
   R.winner = { side: w[0], reason: w[1] };
   log(R, (w[0] === 'crew' ? '🏆 Победа экипажа! ' : '🕶 Победа шпионов! ') + w[1], w[0] === 'crew' ? 'ok' : 'bad');
   R.recap = buildRecap(R);
@@ -524,6 +564,8 @@ function tick(R) {
   if (R.phase === 'intro') { if (now >= R.endsAt) { toRoles(R); broadcast(R); } return; }
   if (R.phase === 'roles') { if (now >= R.endsAt) { startWatch(R); broadcast(R); } return; }
   if (R.phase === 'watch') {
+    const due = R.bodies.find((b) => !b.found && now >= b.discoverAt);
+    if (due) { discoverBody(R, due, null); startMeeting(R, null, true); broadcast(R); return; }
     let ch = false;
     if (now >= R.codes.until) { rotateCodes(R); ch = true; }
     if (R.darkUntil && now >= R.darkUntil) { R.darkUntil = 0; ch = true; }
@@ -603,6 +645,7 @@ function removePlayer(R, p) {
   }
   if (R.joke) { delete R.joke.answers[p.id]; delete R.joke.votes[p.id]; R.joke.order = R.joke.order.filter((k) => k !== String(p.id)); }
   if (R.jokeWinner === p.id) R.jokeWinner = null;
+  R.bodies = R.bodies.filter((b) => b.victimId !== p.id);
   for (const x of R.players) if (x.vote === p.id) x.vote = undefined;
   if (checkWin(R)) return;
   if (R.phase === 'vote' && alive(R).every((x) => x.vote !== undefined)) tally(R);
@@ -618,6 +661,59 @@ function act(R, body) {
 
   switch (body.type) {
     case 'activity': return; // только отметка «телефон активен», без рассылки
+    case 'loc': { // игрок открыл задание в отсеке — датчики и находка тела
+      if (R.phase !== 'watch' || !COMPS.includes(body.comp)) return;
+      if (!p.alive && p.role === 'spy') return;
+      markPresence(R, p, body.comp);
+      const b = live(p) && R.bodies.find((x) => !x.found && x.comp === body.comp && x.victimId !== p.id);
+      if (!b) { // шпионам — свежая картина по отсекам
+        if (R.settings.hunt) for (const x of R.players) if (x.role === 'spy' && x.streams.size) { const st = phoneState(R, x); for (const r of x.streams) sendTo(r, st); }
+        return;
+      }
+      discoverBody(R, b, p);
+      startMeeting(R, p, true);
+      break;
+    }
+    case 'move': {
+      if (R.phase !== 'watch' || p.role !== 'spy' || !live(p) || !R.settings.hunt) throw new Error('Нельзя');
+      if (!COMPS.includes(body.comp)) throw new Error('Нет такого отсека');
+      markPresence(R, p, body.comp);
+      break;
+    }
+    case 'kill': {
+      if (!R.settings.hunt || p.role !== 'spy' || !live(p)) throw new Error('Нельзя');
+      if (R.phase !== 'watch' || R.watchNo < 2) throw new Error('Охота начинается со второй вахты');
+      if (R.huntUsedWatch === R.watchNo) throw new Error('В эту вахту ваша команда уже нападала');
+      const t = R.players.find((x) => x.id === Number(body.target));
+      if (!t || !live(t) || t.role !== 'crew') throw new Error('Цель недоступна');
+      if (!p.loc || t.loc !== p.loc || now - t.locAt > PRESENCE_TTL) throw new Error('Цель уже ушла из отсека');
+      R.huntUsedWatch = R.watchNo;
+      markPresence(R, p, p.loc);
+      if (t.shieldWatch === R.watchNo) {
+        p.killMsg = `${t.name} был(а) под защитой врача — нападение сорвалось!`;
+        const medic = R.players.find((x) => x.special === 'medic' && x.shieldTarget === t.name);
+        if (medic) { medic.stats.saves++; medic.savedMsg = `На ${t.name} напали — и вы спасли!`; }
+        log(R, `💉 Врач спас кого-то от нападения — ${p.loc}!`, 'ok');
+        break;
+      }
+      t.killed = true;
+      p.stats.kills++;
+      p.killMsg = `${t.name} устранён(а). Тело найдут не сразу — ведите себя естественно.`;
+      R.bodies.push({ victimId: t.id, comp: p.loc, killedAt: now, discoverAt: now + rint(BODY_DELAY[0], BODY_DELAY[1]) * 1000, found: false });
+      if (R.event) R.event.holders.delete(t.id);
+      checkWin(R);
+      break;
+    }
+    case 'protect': {
+      if (p.special !== 'medic' || !live(p)) throw new Error('Нельзя');
+      if (!['roles', 'watch', 'meeting', 'vote', 'eject'].includes(R.phase)) throw new Error('Сейчас нельзя');
+      const W = protectWatchFor(R);
+      if (p.protectWatch === W) throw new Error('В эту вахту вы уже выбрали, кого защищать');
+      const t = R.players.find((x) => x.id === Number(body.target));
+      if (!t || !t.alive || t === p) throw new Error('Выберите другого игрока');
+      t.shieldWatch = W; p.shieldTarget = t.name; p.protectWatch = W;
+      break;
+    }
     case 'react': {
       if (!['meeting', 'vote', 'eject', 'end'].includes(R.phase)) return;
       if (!REACTIONS.includes(body.e) || now - (p.lastReact || 0) < 700) return;
@@ -629,6 +725,8 @@ function act(R, body) {
       if (!process.env.SUB_DEBUG) throw new Error('Неизвестное действие');
       if (body.kind === 'quiet') R.nextEventAt = Infinity;
       else if (body.kind === 'expire' && R.event) R.event.endsAt = 0;
+      else if (body.kind === 'body') { const b = R.bodies.find((x) => !x.found); if (b) b.discoverAt = 0; }
+      else if (body.kind === 'watch2') { R.watchNo = Math.max(R.watchNo, 2); }
       else startEvent(R, body.kind, false);
       break;
     case 'settings': {
@@ -641,6 +739,7 @@ function act(R, body) {
       if (v.specials !== undefined) s.specials = !!v.specials;
       if (v.intro !== undefined) s.intro = !!v.intro;
       if (v.jokes !== undefined) s.jokes = !!v.jokes;
+      if (v.hunt !== undefined) s.hunt = !!v.hunt;
       break;
     }
     case 'start':
@@ -649,8 +748,8 @@ function act(R, body) {
       startGame(R); break;
     case 'lobby':
       if (!host) throw new Error('Нет прав');
-      R.phase = 'lobby'; R.event = null; R.lastEvent = null; R.winner = null; R.log = []; R.recap = null; R.flooded = {}; R.darkUntil = 0; R.watchNo = 0; R.progress = 0; R.hull = 100; R.voteResult = null; R.ejected = null; R.caller = null; R.joke = null; R.jokeWinner = null;
-      for (const x of R.players) { x.role = null; x.special = null; x.alive = true; x.tasks = []; }
+      R.phase = 'lobby'; R.event = null; R.lastEvent = null; R.winner = null; R.log = []; R.recap = null; R.flooded = {}; R.darkUntil = 0; R.watchNo = 0; R.progress = 0; R.hull = 100; R.voteResult = null; R.ejected = null; R.caller = null; R.joke = null; R.jokeWinner = null; R.bodies = []; R.bodyFound = null;
+      for (const x of R.players) { x.role = null; x.special = null; x.alive = true; x.killed = false; x.tasks = []; }
       break;
     case 'task': {
       if (R.phase !== 'watch') throw new Error('Сейчас не вахта');
@@ -707,9 +806,9 @@ function act(R, body) {
       if (!p.alive) throw new Error('Вы за бортом');
       if (ev.parts.some((x) => x.name === p.name)) throw new Error('Вы уже участвовали');
       if (ev.type === 'order' && String(body.answer || '') !== ev.code) throw new Error('Неверный код приказа — смотрите на главный экран');
-      const fake = p.role === 'spy' && body.fake === true;
+      const fake = (p.role === 'spy' && body.fake === true) || p.killed;
       ev.parts.push({ name: p.name, real: !fake });
-      if (fake) { p.stats.fakes++; objProgress(R, 'fake'); } else { ev.real++; p.stats.repairs++; }
+      if (p.killed) { /* призрак лишь делает вид */ } else if (fake) { p.stats.fakes++; objProgress(R, 'fake'); } else { ev.real++; p.stats.repairs++; }
       if (ev.real >= ev.need) resolveEvent(R, true);
       break;
     }
@@ -717,13 +816,14 @@ function act(R, body) {
       const ev = R.event;
       if (R.phase !== 'watch' || !ev || ev.type !== 'reactor') return;
       if (!p.alive) throw new Error('Вы за бортом');
+      if (p.killed) return;
       if (body.on) { ev.holders.add(p.id); if (!ev.parts.some((x) => x.name === p.name)) { ev.parts.push({ name: p.name, real: true }); if (p.role === 'crew') p.stats.repairs++; } }
       else { ev.holders.delete(p.id); ev.hold = 0; }
       break;
     }
     case 'engfix': {
       const ev = R.event;
-      if (p.special !== 'engineer' || !p.alive) throw new Error('Нельзя');
+      if (p.special !== 'engineer' || !live(p)) throw new Error('Нельзя');
       if (p.engFixes < 1) throw new Error('Аварийный ремонт уже использован дважды');
       if (R.phase !== 'watch' || !ev || !['alarm', 'order', 'reactor'].includes(ev.type)) throw new Error('Чинить нечего');
       if (ev.endsAt - now > ENG_WINDOW * 1000) throw new Error(`Аварийный ремонт — только в последние ${ENG_WINDOW} секунд`);
@@ -757,7 +857,7 @@ function act(R, body) {
       if (R.phase !== 'watch' || !ev || ev.type !== 'pitch') throw new Error('Качка закончилась');
       if (!p.alive) throw new Error('Вы за бортом');
       if (ev.parts.some((x) => x.name === p.name)) return;
-      ev.parts.push({ name: p.name, real: true }); ev.real++;
+      ev.parts.push({ name: p.name, real: !p.killed }); if (!p.killed) ev.real++;
       if (ev.real >= ev.need) resolveEvent(R, true);
       break;
     }
@@ -788,14 +888,14 @@ function act(R, body) {
       const f = R.flooded[body.comp];
       if (!f) throw new Error('Этот отсек уже осушен');
       if (f.parts.some((x) => x.name === p.name)) throw new Error('Вы уже откачивали этот отсек');
-      const fake = p.role === 'spy' && body.fake === true;
+      const fake = (p.role === 'spy' && body.fake === true) || p.killed;
       f.parts.push({ name: p.name, real: !fake });
-      if (fake) { p.stats.fakes++; objProgress(R, 'fake'); } else { f.real++; p.stats.pumps++; }
+      if (p.killed) { /* призрак */ } else if (fake) { p.stats.fakes++; objProgress(R, 'fake'); } else { f.real++; p.stats.pumps++; }
       if (f.real >= PUMP_NEED) { delete R.flooded[body.comp]; log(R, `✓ Вода откачана: ${body.comp}. Откачивали: ${f.parts.map((x) => x.name).join(', ')}.`, 'ok'); }
       break;
     }
     case 'scan': {
-      if (p.special !== 'sonar' || !p.alive || p.scanUsed) throw new Error('Нельзя');
+      if (p.special !== 'sonar' || !live(p) || p.scanUsed) throw new Error('Нельзя');
       if (!['watch', 'meeting', 'vote'].includes(R.phase)) throw new Error('Сейчас нельзя');
       const t = R.players.find((x) => x.id === Number(body.target));
       if (!t || t === p || !t.alive) throw new Error('Выберите другого игрока');
@@ -804,7 +904,7 @@ function act(R, body) {
       break;
     }
     case 'veto':
-      if (p.special !== 'captain' || !p.alive || p.vetoUsed) throw new Error('Нельзя');
+      if (p.special !== 'captain' || !live(p) || p.vetoUsed) throw new Error('Нельзя');
       if (R.phase !== 'vote') throw new Error('Вето — только во время голосования');
       p.vetoUsed = true; R.veto = true;
       log(R, '⚖ Капитан наложил вето — в этот раз никого не выбросят.', 'alarm');
@@ -818,6 +918,7 @@ function act(R, body) {
       break;
     case 'meeting':
       if (R.phase !== 'watch' || !p || !p.alive) throw new Error('Сейчас нельзя');
+      if (p.killed) throw new Error('Вы устранены — тише! Пусть экипаж сам найдёт тело.');
       if (p.meetings < 1) throw new Error('Вы уже созывали собрание');
       if (R.event) throw new Error('Сначала разберитесь с тревогой!');
       p.meetings--; p.stats.meetings++;

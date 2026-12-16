@@ -325,7 +325,10 @@ function sounds(a, b) {
       cat: 'Внимание! Корабельный кот уснул на пульте управления!', show: `Приказ штаба! ${ev.title}`, rollcall: ev.title, pitch: 'Сильная качка! Держите равновесие!' }[ev.type]), delay);
   }
   if (b.darkUntil > b.now && !(a.darkUntil > a.now)) { beep(140, .6, 'sawtooth', .12); say('Отказ освещения.'); }
-  if (b.phase === 'meeting' && a.phase !== 'meeting') setTimeout(() => say(b.caller ? `Экстренное собрание. Созвал ${b.caller}.` : 'Вахта окончена. Всем в кают-компанию.'), 900);
+  if (b.phase === 'meeting' && a.phase !== 'meeting') {
+    if (b.bodyFound) { sfx.alarm(); setTimeout(() => say(`Найдено тело! ${b.bodyFound.name}. ${b.bodyFound.comp}. Экстренное собрание.`), 1800); }
+    else setTimeout(() => say(b.caller ? `Экстренное собрание. Созвал ${b.caller}.` : 'Вахта окончена. Всем в кают-компанию.'), 900);
+  }
   if (b.phase === 'vote' && a.phase !== 'vote') say('Голосование.');
   if (b.phase === 'eject' && a.phase !== 'eject') setTimeout(() => say(b.ejected ? b.ejected.quip : (b.voteResult && b.voteResult.veto ? 'Капитан наложил вето.' : 'Никого не выбросили.')), b.ejected ? 4300 : 300);
   if (b.joke && b.joke.stage === 'write' && (!a.joke || a.phase !== 'meeting')) setTimeout(() => say('Байки кают-компании! ' + b.joke.prompt), 3500);
@@ -466,7 +469,7 @@ function pcards(opts = {}) {
 }
 
 function renderScreen() {
-  const key = JSON.stringify([S.phase, S.players, S.settings, S.info && S.info.urls, S.voteResult, S.ejected, S.winner, S.caller, S.room, S.joke, S.jokeWinner]);
+  const key = JSON.stringify([S.phase, S.players, S.settings, S.info && S.info.urls, S.voteResult, S.ejected, S.winner, S.caller, S.room, S.joke, S.jokeWinner, S.bodyFound]);
   renderPm();
   if (key === lastScreenKey) return;
   lastScreenKey = key;
@@ -494,6 +497,7 @@ function renderScreen() {
           <span>Особые роли (акустик, инженер, капитан)</span>${seg('specials', [true, false], ['да', 'нет'])}
           <span>Приветствие командира</span>${seg('intro', [true, false], ['да', 'нет'])}
           <span>Байки кают-компании на собраниях</span>${seg('jokes', [true, false], ['да', 'нет'])}
+          <span>🔪 Режим «Охота» (шпионы устраняют)</span><span>${seg('hunt', [false, true], ['нет', 'да'])} ${st.hunt && n < 6 ? '<span style="color:var(--amber)">— лучше от 6 игроков</span>' : ''}</span>
         </div>
         <button id="startBtn" ${n < 4 ? 'disabled' : ''}>Отдать швартовы${n < 4 ? ` (ещё ${4 - n})` : ''}</button>
         <p class="rules"><b>Экипаж</b> выполняет задания на телефонах — миссия растёт. Некоторые задания требуют кодов с этого экрана. <b>Шпионы</b> видят те же задания, но их работа не засчитывается; у них есть тайные диверсии и секретная цель. У части экипажа — <b>особые роли</b>. Время от времени случаются <b>аварии и срочные приказы</b> — нужно несколько человек, и шпион может лишь сделать вид, что чинит. После каждой вахты — <b>собрание</b> и голосование: выбранного выпускают через торпедный аппарат. Экипаж побеждает, если выполнит миссию или выбросит всех шпионов; шпионы — если корпус разрушен или их стало не меньше, чем экипажа.</p>
@@ -513,11 +517,14 @@ function renderScreen() {
   if (S.phase === 'roles') {
     sc(`<div class="huge">🫡</div><div class="big">Роли розданы</div><div style="font-size:1.4em">Посмотрите на свой телефон так, чтобы никто не видел.</div>
       <div style="font-size:1.6em;color:var(--red);font-weight:800">Шпионов на борту: ${S.spiesTotal}</div>
-      ${S.settings.specials ? `<div class="muted" style="font-size:1.1em">Среди экипажа ${S.players.length - S.spiesTotal >= 5 ? 'есть акустик, инженер и капитан' : S.players.length - S.spiesTotal >= 4 ? 'есть акустик и инженер' : S.players.length - S.spiesTotal >= 3 ? 'есть акустик' : 'нет особых ролей'}. Шпионы могут выдавать себя за них.</div>` : ''}<div class="muted">Погружение через <span class="clock" data-live></span></div>`);
+      ${S.settings.hunt ? '<div style="font-size:1.3em;color:var(--amber);font-weight:800">🔪 Режим «Охота»: со второй вахты шпионы могут тайно устранять. На борту есть врач.</div>' : ''}
+      ${S.settings.specials && !S.settings.hunt ? `<div class="muted" style="font-size:1.1em">Среди экипажа ${S.players.length - S.spiesTotal >= 5 ? 'есть акустик, инженер и капитан' : S.players.length - S.spiesTotal >= 4 ? 'есть акустик и инженер' : S.players.length - S.spiesTotal >= 3 ? 'есть акустик' : 'нет особых ролей'}. Шпионы могут выдавать себя за них.</div>` : ''}<div class="muted">Погружение через <span class="clock" data-live></span></div>`);
     return;
   }
   if (S.phase === 'meeting') {
-    sc(`<div class="big">📢 ${S.caller ? esc(S.caller) + ' созывает экстренное собрание' : 'Собрание в кают-компании'}</div>
+    const bf = S.bodyFound;
+    sc(`${bf ? `<div class="huge">☠</div><div class="big" style="color:var(--red)">Найдено тело: ${esc(bf.name)}</div><div style="font-size:1.3em">${esc(bf.comp)}${bf.finder ? ` · нашёл(ла) ${esc(bf.finder)}` : ' · обнаружено при обходе'}</div>
+      <div class="panel" style="max-width:70%"><h3>Датчики отсека за последнюю минуту</h3><div class="crew" style="justify-content:center">${bf.sensors.length ? bf.sensors.map((n) => `<span class="chip" style="font-size:1.2em">${esc(n)}</span>`).join('') : '<span class="muted">никого не зафиксировали</span>'}</div></div>` : `<div class="big">📢 ${S.caller ? esc(S.caller) + ' созывает экстренное собрание' : 'Собрание в кают-компании'}</div>`}
       <div style="font-size:1.2em" class="muted">Обсудите, кто ведёт себя подозрительно. Голосование через <span class="clock" data-live></span></div>
       ${pcards()}
       <div class="panel" style="max-width:70%;text-align:left"><h3>Что было на вахте</h3>${[...S.log].slice(-6).map((l) => `<div style="margin-bottom:.25em;color:${l.kind === 'bad' ? '#ff9aa4' : l.kind === 'ok' ? '#8ff5c4' : l.kind === 'hint' ? '#9fe3ff' : 'inherit'}">${esc(l.text)}</div>`).join('')}</div>
@@ -548,12 +555,12 @@ function renderScreen() {
     const rc = S.recap || { players: [] };
     const rows = rc.players.map((x) => `<tr><td><span class="dot" style="background:${x.color}"></span> ${esc(x.name)}${x.id === rc.mvp ? '<span class="badge" style="background:var(--cyan);color:#02202c">MVP экипажа</span>' : ''}${x.id === rc.bestSpy ? '<span class="badge" style="background:var(--red)">Лучший шпион</span>' : ''}</td>
       <td class="${x.role === 'spy' ? 'spy' : 'crewc'}">${x.role === 'spy' ? 'шпион' : x.special || 'экипаж'}</td><td>${x.alive ? '⚓' : '🌊'}</td>
-      <td>${x.role === 'spy' ? `<span class="muted">${x.stats.fakeTasks} для вида</span>` : x.stats.tasks}</td><td>${x.stats.repairs + x.stats.pumps}</td><td>${x.stats.fakes || '—'}</td><td>${x.stats.sabs || '—'}</td><td>${x.stats.silenceBreaks || '—'}</td><td>${x.stats.votesCast ? x.stats.votesForSpy + '/' + x.stats.votesCast : '—'}</td></tr>`).join('');
+      <td>${x.role === 'spy' ? `<span class="muted">${x.stats.fakeTasks} для вида</span>` : x.stats.tasks}</td><td>${x.stats.repairs + x.stats.pumps}</td><td>${x.stats.fakes || '—'}</td><td>${x.stats.sabs || '—'}</td><td>${x.stats.silenceBreaks || '—'}</td><td>${x.stats.votesCast ? x.stats.votesForSpy + '/' + x.stats.votesCast : '—'}</td>${S.settings.hunt ? `<td>${x.role === 'spy' ? (x.stats.kills ? '🔪 ' + x.stats.kills : '—') : (x.stats.saves ? '💉 ' + x.stats.saves : x.stats.bodiesFound ? '🔦 ' + x.stats.bodiesFound : '—')}</td>` : ''}</tr>`).join('');
     const obj = rc.obj ? `<div class="muted">Тайная цель шпионов: «${esc(rc.obj.text.replace(/ \(.*\)$/, ''))}» — ${rc.obj.done ? '<b class="spy">выполнена</b>' : `не выполнена (${rc.obj.count}/${rc.obj.need})`}</div>` : '';
     sc(`<div class="big ${w.side === 'crew' ? 'crewc' : 'spy'}">${w.side === 'crew' ? '🏆 Победа экипажа!' : '🕶 Победа шпионов!'}</div>
       <div style="font-size:1.2em">${esc(w.reason)}</div>${obj}
       ${rc.titles && rc.titles.length ? `<div class="titles">${rc.titles.map((t) => `<span class="chip" title="${esc(t.why)}">${t.emoji} <b>${esc(t.title)}</b>: ${esc(t.name)}</span>`).join('')}</div>` : ''}
-      <table class="recap" data-pid-anchor><tr><th>Игрок</th><th>Роль</th><th></th><th>Заданий</th><th>Ремонтов</th><th>Делал вид</th><th>Диверсий</th><th>Шумел</th><th>Голоса в шпиона</th></tr>${rows}</table>
+      <table class="recap" data-pid-anchor><tr><th>Игрок</th><th>Роль</th><th></th><th>Заданий</th><th>Ремонтов</th><th>Делал вид</th><th>Диверсий</th><th>Шумел</th><th>Голоса в шпиона</th>${S.settings.hunt ? '<th>Охота</th>' : ''}</tr>${rows}</table>
       <div class="panel" style="width:85%"><h3>Хроника похода</h3><div class="timeline">${S.log.map((l) => `<div style="color:${l.kind === 'bad' ? '#ff9aa4' : l.kind === 'ok' ? '#8ff5c4' : l.kind === 'hint' ? '#9fe3ff' : 'inherit'}">${l.w ? `<span class="muted">в${l.w}</span> ` : ''}${esc(l.text)}</div>`).join('')}</div></div>
       <div style="display:flex;gap:1em"><button id="again">Новый поход</button><button class="ghost" id="toLobby">Сменить настройки</button></div>`);
     $('#again').onclick = () => act('start');
