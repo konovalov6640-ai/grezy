@@ -43,7 +43,7 @@ function createRoom(code) {
     code, tv: new Set(), lastActive: Date.now(), phase: 'lobby', players: [],
     settings: { mode: 'party', judge: 'host', rounds: 2, final: true, voice: true, builtin: true, hostId: null, trio: [] },
     custom: { themes: [], finals: [] },
-    board: null, round: 0, chooserId: null, cur: null, final: null, usedThemes: new Set(), usedFinals: new Set(),
+    board: null, round: 0, chooserId: null, cur: null, final: null, usedThemes: new Set(), usedFinals: new Set(), played: new Set(),
     endsAt: 0, timer: null, log: [], winners: [],
     paused: null, history: [],
   };
@@ -82,14 +82,18 @@ function themePool(R) {
 }
 function buildBoard(R, round) {
   const { custom, builtin } = themePool(R);
-  const fresh = (arr) => arr.filter((t) => !R.usedThemes.has(t.name));
+  // сначала темы, которых ещё не было ни в этой, ни в прошлых играх
+  const fresh = (arr) => arr.filter((t) => !R.usedThemes.has(t.name) && !R.played.has(t.name));
   let chosen = shuffle(fresh(custom)).slice(0, THEMES_PER_ROUND);
   if (chosen.length < THEMES_PER_ROUND) chosen = chosen.concat(shuffle(fresh(builtin)).slice(0, THEMES_PER_ROUND - chosen.length));
-  if (!chosen.length) { // всё сыграно — разрешаем повтор
-    R.usedThemes.clear();
-    chosen = shuffle(custom.concat(builtin)).slice(0, THEMES_PER_ROUND);
+  if (chosen.length < THEMES_PER_ROUND) { // новые закончились — начинаем круг заново, кроме тем этой игры
+    R.played = new Set(R.usedThemes);
+    log(R, 'Все темы уже были сыграны — начинаем новый круг');
+    const rest = shuffle(custom.concat(builtin).filter((t) => !R.usedThemes.has(t.name) && !chosen.includes(t)));
+    chosen = chosen.concat(rest.slice(0, THEMES_PER_ROUND - chosen.length));
   }
-  chosen.forEach((t) => R.usedThemes.add(t.name));
+  if (!chosen.length) { R.usedThemes.clear(); chosen = shuffle(custom.concat(builtin)).slice(0, THEMES_PER_ROUND); }
+  chosen.forEach((t) => { R.usedThemes.add(t.name); R.played.add(t.name); });
   const themes = chosen.map((t) => {
     const qs = t.qs.slice().sort((a, b) => (a.p || 0) - (b.p || 0)).slice(0, 5);
     return { name: t.name, cells: qs.map((q, i) => ({ price: (i + 1) * 100 * round, q: q.q, a: q.a, w: q.w || [], used: false, special: null })) };
@@ -140,10 +144,11 @@ function baseState(R) {
     chooserId: R.chooserId, cur: curView(R, false), customCount: { themes: R.custom.themes.length, finals: R.custom.finals.length },
     builtinCount: DATA.THEMES.length, winners: R.winners, log: R.log.slice(-6),
     paused: R.paused ? { left: R.paused.left } : null,
+    stock: (() => { const { custom, builtin } = themePool(R); const all = custom.concat(builtin); return { total: all.length, fresh: all.filter((t) => !R.played.has(t.name)).length, finals: DATA.FINALS.length + R.custom.finals.length, freshFinals: DATA.FINALS.filter((f) => !R.usedFinals.has(f.name)).length + R.custom.finals.filter((f) => !R.usedFinals.has(f.name)).length }; })(),
     undo: R.history.length ? R.history[R.history.length - 1].label : null,
   };
 }
-function tvState(R) { const s = baseState(R); s.final = finalView(R, null, false); s.info = H.netInfo(); return s; }
+function tvState(R) { const s = baseState(R); s.final = finalView(R, null, false); s.info = H.netInfo(); s.played = { themes: [...R.played], finals: [...R.usedFinals] }; return s; }
 function phoneState(R, p) {
   const s = baseState(R);
   const isHost = p.role === 'host';
@@ -379,8 +384,10 @@ function startFinal(R) {
   const parts = contestants(R).filter((p) => p.score > 0).sort((a, b) => a.score - b.score);
   if (!parts.length) { log(R, 'В финал никто не вышел'); return endGame(R); }
   const auto = R.settings.judge === 'auto';
-  let pool = R.custom.finals.filter((f) => !auto || (f.w && f.w.length));
-  const bi = DATA.FINALS.filter((f) => !R.usedFinals.has(f.name));
+  let pool = R.custom.finals.filter((f) => (!auto || (f.w && f.w.length)) && !R.usedFinals.has(f.name));
+  if (!pool.length) pool = R.custom.finals.filter((f) => !auto || (f.w && f.w.length));
+  let bi = DATA.FINALS.filter((f) => !R.usedFinals.has(f.name));
+  if (bi.length < 3) { for (const f of DATA.FINALS) R.usedFinals.delete(f.name); bi = DATA.FINALS.slice(); }
   const builtinFinals = shuffle(bi.length >= 3 ? bi : DATA.FINALS.slice());
   pool = R.settings.builtin || !pool.length ? shuffle(pool).concat(builtinFinals) : shuffle(pool);
   const themes = pool.slice(0, 5).map((f) => ({ ...f, removed: false }));
@@ -565,6 +572,13 @@ function act(R, body) {
       }
       if (v.randomTrio) s.trio = shuffle(R.players.filter((x) => x.id !== s.hostId)).slice(0, 3).map((x) => x.id);
       applyRoles(R);
+      break;
+    }
+    case 'played': { // история сыгранных тем с ноутбука (переживает перезапуск сервера)
+      if (!isTv) throw new Error('Нет прав');
+      if (R.phase !== 'lobby' && R.phase !== 'end') throw new Error('Только в лобби');
+      R.played = new Set((Array.isArray(body.themes) ? body.themes : []).map(String).slice(0, 500));
+      R.usedFinals = new Set((Array.isArray(body.finals) ? body.finals : []).map(String).slice(0, 200));
       break;
     }
     case 'topics': {

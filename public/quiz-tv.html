@@ -204,7 +204,8 @@ function connect() {
     if (d.react) return showReact(d.react);
     const prev = S; S = d; off = S.now - Date.now();
     if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('quiz_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/quiz/tv?room=' + roomCode); pushTopics(); }
-    if (!prev) pushTopics();
+    if (!prev) { pushTopics(); pushPlayed(); }
+    if (S.played) { try { localStorage.setItem('quiz_played', JSON.stringify(S.played)); } catch (err) {} }
     sounds(prev, S); render();
   };
   es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
@@ -274,6 +275,11 @@ function pushTopics() {
   const r = parseTopics(text);
   if (S && S.phase === 'lobby') act('topics', { themes: r.themes, finals: r.finals });
 }
+function pushPlayed() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('quiz_played') || 'null'); } catch (e) {}
+  if (saved && S && S.phase === 'lobby' && ((saved.themes || []).length || (saved.finals || []).length) && !(S.played && S.played.themes.length)) act('played', saved);
+}
 function openTopics() { $('#tText').value = localStorage.getItem('quiz_topics') || ''; $('#tInfo').innerHTML = topicsInfo(parseTopics($('#tText').value)); $('#tmodal').classList.add('on'); }
 $('#tText').oninput = () => { $('#tInfo').innerHTML = topicsInfo(parseTopics($('#tText').value)); };
 $('#tSave').onclick = async () => { const t = $('#tText').value; const r = parseTopics(t); localStorage.setItem('quiz_topics', t); if (await act('topics', { themes: r.themes, finals: r.finals })) { toast(`Сохранено: тем ${r.themes.length}, финалов ${r.finals.length}`); $('#tmodal').classList.remove('on'); } };
@@ -331,7 +337,7 @@ function boardHtml(clickable) {
 }
 
 function renderStage() {
-  const key = JSON.stringify([S.phase, S.board, S.cur, S.final, S.players.map((p) => [p.id, p.role, p.name, p.online]), S.settings, S.customCount, S.info && S.info.urls, S.chooserId, S.winners, S.room]);
+  const key = JSON.stringify([S.phase, S.board, S.cur, S.final, S.players.map((p) => [p.id, p.role, p.name, p.online]), S.settings, S.customCount, S.info && S.info.urls, S.chooserId, S.winners, S.room, S.stock]);
   if (key === lastKey) return;
   lastKey = key;
   const el = $('#stage'), c = S.cur, st = S.settings;
@@ -367,6 +373,7 @@ function renderStage() {
           <span>Озвучивать вопросы</span>${seg('voice', [true, false], ['да', 'нет'])}
           <span>Темы</span><span>${seg('builtin', [true, false], ['встроенные + свои', 'только свои'])} <button class="ghost" id="topicsBtn" style="padding:.4em .8em">📝 Свои темы (${S.customCount.themes})</button></span>
         </div>
+        <div class="muted" style="margin:-.2em 0 .9em">📚 Новых тем: <b style="color:var(--gold)">${S.stock.fresh}</b> из ${S.stock.total} · финалов: ${S.stock.freshFinals} из ${S.stock.finals} ${S.stock.fresh < S.stock.total ? '· <a href="#" id="resetPlayed" style="color:var(--muted)">начать темы заново</a>' : ''}</div>
         <button id="startBtn" ${ready && hostOk ? '' : 'disabled'}>Начать игру</button>
         <span class="muted" style="margin-left:1em">${!hostOk ? 'Выберите ведущего' : !ready ? (st.mode === 'classic' ? 'Выберите троих игроков' : 'Нужен хотя бы один игрок') : ''}</span>
         <p class="rules">Игрок выбирает тему и стоимость, вопрос появляется на экране. Когда вопрос прочитан, открываются кнопки — кто первым нажмёт на телефоне, тот отвечает. Верно — плюс стоимость, неверно — минус, и кнопки открываются для остальных. Фальстарт до открытия кнопок блокирует на секунду. В каждом раунде прячутся <b>кот в мешке</b> (вопрос отдают другому игроку) и <b>аукцион</b> (кто больше поставит). В <b>финале</b> игроки с плюсом по очереди убирают темы, тайно ставят и пишут ответ на телефоне.</p>
@@ -378,6 +385,7 @@ function renderStage() {
     const rt = $('#rndTrio'); if (rt) rt.onclick = (e) => { e.preventDefault(); act('settings', { value: { randomTrio: true } }); };
     const hs = $('#hostSel'); if (hs) hs.onchange = () => act('settings', { value: { hostId: hs.value ? Number(hs.value) : null } });
     $('#topicsBtn').onclick = openTopics;
+    const rp = $('#resetPlayed'); if (rp) rp.onclick = (e) => { e.preventDefault(); if (confirm('Забыть, какие темы уже играли? Все темы снова станут новыми.')) { try { localStorage.removeItem('quiz_played'); } catch (err) {} act('played', { themes: [], finals: [] }); } };
     $('#startBtn').onclick = () => act('start');
     return;
   }
