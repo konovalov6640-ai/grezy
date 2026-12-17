@@ -1,5 +1,5 @@
 'use strict';
-// «Табло» — викторина с табло тем и стоимостей. Экран: /quiz/tv   Телефоны: /quiz?r=КОД
+// «Знаток» — викторина с табло тем и стоимостей. Экран: /quiz/tv   Телефоны: /quiz?r=КОД
 
 const crypto = require('crypto');
 const DATA = require('./quiz-data');
@@ -45,6 +45,7 @@ function createRoom(code) {
     custom: { themes: [], finals: [] },
     board: null, round: 0, chooserId: null, cur: null, final: null, usedThemes: new Set(), usedFinals: new Set(),
     endsAt: 0, timer: null, log: [], winners: [],
+    paused: null, history: [],
   };
   rooms.set(code, R);
   return R;
@@ -138,6 +139,8 @@ function baseState(R) {
     board: R.board ? { round: R.board.round, themes: R.board.themes.map((t) => ({ name: t.name, cells: t.cells.map((c) => ({ price: c.price, used: c.used })) })) } : null,
     chooserId: R.chooserId, cur: curView(R, false), customCount: { themes: R.custom.themes.length, finals: R.custom.finals.length },
     builtinCount: DATA.THEMES.length, winners: R.winners, log: R.log.slice(-6),
+    paused: R.paused ? { left: R.paused.left } : null,
+    undo: R.history.length ? R.history[R.history.length - 1].label : null,
   };
 }
 function tvState(R) { const s = baseState(R); s.final = finalView(R, null, false); s.info = H.netInfo(); return s; }
@@ -172,9 +175,68 @@ const log = (R, text) => { R.log.push({ t: Date.now(), text }); if (R.log.length
 function later(R, ms, fn) {
   clearTimeout(R.timer);
   R.endsAt = Date.now() + ms;
-  R.timer = setTimeout(() => { try { fn(); broadcast(R); } catch (e) { console.error(e); } }, ms);
+  R.timerFn = fn;
+  R.timer = setTimeout(() => { R.timer = null; try { fn(); broadcast(R); } catch (e) { console.error(e); } }, ms);
 }
-function stopTimer(R) { clearTimeout(R.timer); R.timer = null; R.endsAt = 0; }
+function stopTimer(R) { clearTimeout(R.timer); R.timer = null; R.timerFn = null; R.endsAt = 0; }
+
+// ——— пауза ———
+function pauseGame(R) {
+  if (R.paused) return;
+  const left = R.timer ? Math.max(0, R.endsAt - Date.now()) : null;
+  R.paused = { left, fn: R.timer ? R.timerFn : null };
+  clearTimeout(R.timer); R.timer = null;
+  log(R, '⏸ Пауза');
+}
+function resumeGame(R) {
+  const pz = R.paused;
+  if (!pz) return;
+  R.paused = null;
+  if (pz.fn) later(R, Math.max(2000, pz.left), pz.fn);
+  else rearm(R);
+  log(R, '▶ Игра продолжается');
+}
+// после отката таймер текущего этапа запускается заново
+function rearm(R) {
+  const c = R.cur, f = R.final;
+  switch (R.phase) {
+    case 'round': return later(R, ROUND_SPLASH, () => { R.phase = 'board'; R.endsAt = 0; });
+    case 'cat': return later(R, CAT_TIME, () => catGive(R, pick(contestants(R).filter((p) => p.id !== R.chooserId)).id));
+    case 'auction': return later(R, AUCTION_TIME, () => finishAuction(R));
+    case 'read': return toRead(R);
+    case 'buzz': return openBuzz(R, c && c.tried.size ? REBUZZ_TIME : BUZZ_TIME);
+    case 'answer': return later(R, R.settings.judge === 'auto' ? ANSWER_TIME_AUTO : ANSWER_TIME_HOST, () => judge(R, false, true));
+    case 'reveal': return later(R, REVEAL_TIME, () => afterQuestion(R));
+    case 'final_remove': return later(R, FINAL_REMOVE_TIME, () => removeTheme(R, null));
+    case 'final_bet': return later(R, FINAL_BET_TIME, () => startFinalQuestion(R));
+    case 'final_answer': return later(R, readTime(f.chosen.q) + FINAL_ANSWER_TIME, () => startFinalReveal(R));
+    case 'final_reveal': { const e = f.results[f.revealIdx]; if (e && e.ok !== null) later(R, 3500, () => { f.revealIdx++; nextReveal(R); }); else R.endsAt = 0; return; }
+    default: R.endsAt = 0;
+  }
+}
+
+// ——— откат: снимок перед каждым важным шагом ———
+function snap(R, label) {
+  const c = R.cur;
+  R.history.push({ label, data: JSON.stringify({
+    phase: R.phase, round: R.round, chooserId: R.chooserId, board: R.board, final: R.final, winners: R.winners,
+    cur: c ? { ...c, tried: [...c.tried], window: [] } : null,
+    scores: R.players.map((p) => [p.id, p.score]), usedThemes: [...R.usedThemes], usedFinals: [...R.usedFinals],
+  }) });
+  if (R.history.length > 60) R.history.shift();
+}
+function undo(R) {
+  const h = R.history.pop();
+  if (!h) throw new Error('Отменять нечего');
+  stopTimer(R);
+  const d = JSON.parse(h.data);
+  R.phase = d.phase; R.round = d.round; R.chooserId = d.chooserId; R.board = d.board; R.final = d.final; R.winners = d.winners;
+  R.cur = d.cur ? { ...d.cur, tried: new Set(d.cur.tried) } : null;
+  for (const [id, sc] of d.scores) { const p = byId(R, id); if (p) p.score = sc; }
+  R.usedThemes = new Set(d.usedThemes); R.usedFinals = new Set(d.usedFinals);
+  R.paused = { left: null, fn: null }; // после отката — пауза, ведущий решает, когда продолжить
+  log(R, `↶ Отменено: ${h.label}`);
+}
 
 // ——— ход игры ———
 function startGame(R) {
@@ -189,7 +251,7 @@ function startGame(R) {
   const { custom, builtin } = themePool(R);
   if (!custom.length && !builtin.length) throw new Error(s.judge === 'auto' ? 'Нет тем с вариантами ответа для автопроверки' : 'Нет тем для игры');
   for (const p of R.players) { p.score = 0; p.lockUntil = 0; }
-  R.usedThemes.clear(); R.log = []; R.winners = []; R.final = null;
+  R.usedThemes.clear(); R.log = []; R.winners = []; R.final = null; R.history = []; R.paused = null;
   startRound(R, 1);
 }
 
@@ -211,6 +273,7 @@ function pickCell(R, ti, ci) {
   const t = R.board.themes[ti];
   const c = t && t.cells[ci];
   if (!c || c.used) throw new Error('Этот вопрос уже сыгран');
+  snap(R, `выбор вопроса «${t.name}, ${c.price}»`);
   c.used = true;
   const opts = c.w.length ? shuffle([c.a, ...c.w.slice(0, 3)]) : [];
   R.cur = { theme: t.name, price: c.price, q: c.q, a: c.a, opts, correctIdx: opts.indexOf(c.a), special: c.special, tried: new Set(), buzzer: null, solo: null, window: [], bids: {}, openAt: 0 };
@@ -230,7 +293,7 @@ function openBuzz(R, ms) {
   if (!eligible.length) return toReveal(R, null);
   R.phase = 'buzz';
   c.openAt = Date.now(); c.window = []; c.buzzer = null;
-  later(R, ms, () => toReveal(R, null));
+  later(R, ms, () => { snap(R, 'никто не нажал — показ ответа'); toReveal(R, null); });
 }
 
 function resolveBuzz(R) {
@@ -243,6 +306,8 @@ function resolveBuzz(R) {
 
 function toAnswer(R, id) {
   const c = R.cur;
+  const who = byId(R, id);
+  if (!c.solo) snap(R, `нажатие кнопки (${who ? who.name : '?'})`);
   c.buzzer = id;
   R.phase = 'answer';
   later(R, R.settings.judge === 'auto' ? ANSWER_TIME_AUTO : ANSWER_TIME_HOST, () => judge(R, false, true));
@@ -253,6 +318,7 @@ function judge(R, ok, timeout) {
   if (R.phase !== 'answer' || !c) return;
   const p = byId(R, c.buzzer);
   const stake = c.stake || c.price;
+  snap(R, `${p ? p.name : '?'}: ${ok ? 'верно' : timeout ? 'время вышло' : 'неверно'} (${ok ? '+' : '−'}${stake})`);
   if (p) p.score += ok ? stake : -stake;
   if (ok) {
     c.result = { ok: true, id: p ? p.id : null, delta: stake };
@@ -285,6 +351,7 @@ function afterQuestion(R) {
 function catGive(R, targetId) {
   const t = byId(R, targetId);
   if (R.phase !== 'cat' || !t || t.role !== 'player' || t.id === R.chooserId) throw new Error('Выберите другого игрока');
+  snap(R, `кот в мешке → ${t.name}`);
   R.cur.solo = t.id;
   log(R, `Кот в мешке достаётся ${t.name}`);
   toRead(R);
@@ -299,6 +366,7 @@ function finishAuction(R) {
     if (!best || v.amount > best.amount || (v.amount === best.amount && v.at < best.at)) best = { id: Number(id), amount: v.amount, at: v.at };
   }
   if (!best) best = { id: R.chooserId, amount: c.price };
+  snap(R, 'итог аукциона');
   c.solo = best.id; c.stake = best.amount;
   const p = byId(R, best.id);
   c.bidResult = { id: best.id, amount: best.amount };
@@ -329,6 +397,7 @@ function removeTheme(R, idx) {
   if (R.phase !== 'final_remove') return;
   const left = f.themes.map((t, i) => (t.removed ? -1 : i)).filter((i) => i >= 0);
   if (idx === null || !left.includes(idx)) idx = pick(left);
+  snap(R, `финал: убрана тема «${f.themes[idx].name}»`);
   f.themes[idx].removed = true;
   f.turn++;
   const still = f.themes.filter((t) => !t.removed);
@@ -343,6 +412,7 @@ function startBets(R) {
 
 function startFinalQuestion(R) {
   const f = R.final;
+  snap(R, 'финал: ставки приняты');
   for (const id of f.participants) if (f.bets[id] === undefined) f.bets[id] = 1; // не успел — минимальная ставка
   f.opts = f.chosen.w && f.chosen.w.length ? shuffle([f.chosen.a, ...f.chosen.w.slice(0, 3)]) : [];
   R.phase = 'final_answer';
@@ -351,6 +421,7 @@ function startFinalQuestion(R) {
 
 function startFinalReveal(R) {
   const f = R.final;
+  snap(R, 'финал: ответы приняты');
   R.phase = 'final_reveal';
   f.revealIdx = 0;
   f.results = [];
@@ -451,7 +522,24 @@ function act(R, body) {
   const now = Date.now();
   const s = R.settings;
 
+  const GAME_ACTIONS = ['pick', 'buzz', 'answer', 'catGive', 'bid', 'remove', 'bet', 'finalAnswer', 'judge', 'advance'];
+  if (R.paused && GAME_ACTIONS.includes(body.type)) {
+    if (body.type === 'buzz') return;
+    throw new Error('Игра на паузе — сначала нажмите «Продолжить»');
+  }
+  const canControl = isTv || isHost || (s.judge !== 'host' && p && R.players[0] === p);
+
   switch (body.type) {
+    case 'pause':
+      if (!canControl) throw new Error('Пауза — у ведущего');
+      if (R.phase === 'lobby' || R.phase === 'end') throw new Error('Сейчас нечего ставить на паузу');
+      if (R.paused) resumeGame(R); else pauseGame(R);
+      break;
+    case 'undo':
+      if (!canControl) throw new Error('Отменять может ведущий');
+      if (R.phase === 'lobby') throw new Error('Отменять нечего');
+      undo(R);
+      break;
     case 'react': {
       if (!p || now - (p.lastReact || 0) < 700) return;
       if (!['🤨', '😱', '👏', '😂', '🔥', '🤯', '💩', '❤️'].includes(body.e)) return;
@@ -490,7 +578,7 @@ function act(R, body) {
       startGame(R); break;
     case 'lobby':
       if (!admin) throw new Error('Нет прав');
-      stopTimer(R); R.phase = 'lobby'; R.board = null; R.cur = null; R.final = null;
+      stopTimer(R); R.phase = 'lobby'; R.board = null; R.cur = null; R.final = null; R.paused = null; R.history = [];
       for (const x of R.players) x.score = 0;
       applyRoles(R);
       break;
@@ -521,6 +609,7 @@ function act(R, body) {
       else if (R.phase === 'final_reveal') {
         const f = R.final; const e = f.results[f.revealIdx];
         if (!e || e.ok !== null) throw new Error('Нечего оценивать');
+        snap(R, `финал: ${(byId(R, e.id) || {}).name || '?'} — ${body.ok ? 'засчитано' : 'не засчитано'}`);
         e.ok = !!body.ok; applyFinal(R, e);
         later(R, 3500, () => { f.revealIdx++; nextReveal(R); });
       } else throw new Error('Сейчас нечего оценивать');
@@ -585,6 +674,7 @@ function act(R, body) {
     case 'score': { // ручная поправка счёта (экран или ведущий)
       if (!(isTv || isHost)) throw new Error('Нет прав');
       const t = byId(R, body.id); if (!t) throw new Error('Нет игрока');
+      snap(R, `счёт ${t.name} ${Number(body.delta) > 0 ? '+' : ''}${Math.round(Number(body.delta) || 0)}`);
       t.score += Math.round(Number(body.delta) || 0);
       break;
     }
@@ -620,6 +710,25 @@ async function handle(req, res, u) {
     if (!pl) { sendTo(res, { unknown: true, noRoom: !R }); res.end(); return true; }
     pl.streams.add(res);
     req.on('close', () => { pl.streams.delete(res); R.lastActive = Date.now(); broadcast(R); });
+    broadcast(R);
+    return true;
+  }
+  if (req.method === 'GET' && p === '/quiz/api/players') { // список для экрана «Вы кто-то из них?»
+    const R = getRoom(u.searchParams.get('room'));
+    if (!R) { H.json(res, 404, { error: 'Комната не найдена' }); return true; }
+    H.json(res, 200, { phase: R.phase, players: R.players.map((x) => ({ id: x.id, name: x.name, color: x.color, online: x.streams.size > 0 })) });
+    return true;
+  }
+  if (req.method === 'POST' && p === '/quiz/api/rejoin') { // вернуться в игру за выбранного игрока
+    const body = await H.readBody(req);
+    const R = getRoom(body.room);
+    if (!R) throw new Error('Комната не найдена — проверьте код на экране игры');
+    const pl = R.players.find((x) => x.id === Number(body.id));
+    if (!pl) throw new Error('Такого игрока уже нет в игре');
+    pl.token = token(); // старое устройство больше не сможет подключиться
+    for (const r of pl.streams) { sendTo(r, { replaced: true }); try { r.end(); } catch { /* */ } }
+    pl.streams.clear();
+    H.json(res, 200, { token: pl.token, room: R.code });
     broadcast(R);
     return true;
   }

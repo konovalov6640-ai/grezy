@@ -73,6 +73,7 @@
   <div style="display:flex;gap:10px"><button class="ghost" id="sheetBack" style="flex:1">Назад</button><button id="sheetOk" style="flex:2">Загадать</button></div>
 </div>
 
+<script src="/rejoin.js"></script>
 <script>
 'use strict';
 const $ = (s) => document.querySelector(s);
@@ -100,19 +101,22 @@ async function act(type, extra = {}) {
 // ——— вход ———
 function showJoin(msg) {
   $('#top').style.display = 'none'; $('#bar').style.display = 'none';
-  $('#app').innerHTML = `<div class="hero"><div class="logo">Грёзы</div><div class="muted">игра на ассоциации</div></div>
+  $('#app').innerHTML = `<div class="hero"><div class="logo">Грёзы</div><div class="muted">игра на ассоциации</div></div><div id="rejoinBox"></div>
     <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране игры)" autocapitalize="characters" autocomplete="off" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.15em;margin-bottom:12px;${room ? 'display:none' : ''}">
     <input type="text" id="nameInput" maxlength="16" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('grezy_name') || '')}">
     ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}
     <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em;padding:1em">Войти в игру</button>
     ${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/api', room, toast, onToken: (t, r, nm) => { room = r; localStorage.setItem('grezy_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame && false) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые игроки смогут войти в следующей партии.'; $('#rejoinBox').appendChild(n); } else if (x.inGame) { const n = document.createElement('p'); n.className = 'muted'; n.style.margin = '0 0 8px'; n.textContent = 'Или войдите как новый игрок:'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
   const go = async () => {
     const name = $('#nameInput').value.trim();
     if (!name) return toast('Введите имя');
     const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
     if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв — он на экране игры'); }
     const r = await post('/api/join', { name, room: code });
-    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; return toast(r.error); }
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
     room = r.room; localStorage.setItem('grezy_room', room);
     token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('grezy_name', name);
     connect();
@@ -128,6 +132,7 @@ function connect() {
   es = new EventSource('/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
   es.onmessage = (e) => {
     const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
     if (d.unknown || d.kicked) {
       es.close(); localStorage.removeItem(KEY()); token = null; closeViewer();
       if (d.noRoom) { room = ''; localStorage.removeItem('grezy_room'); }

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Испорченный телефон — главный экран</title>
 <script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
 <style>
   :root { --bg: #1a0f2b; --card: #fffaf0; --ink: #23182f; --accent: #ff6b6b; --yellow: #ffd166; --mint: #06d6a0; --text: #fdf6ff; --muted: #b9a7cc; --line: rgba(255,255,255,.15);
     --fun: "Marker Felt", "Comic Sans MS", "Chalkboard SE", "Segoe Print", cursive; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
@@ -167,8 +168,9 @@ function renderPm() {
 
 const itemHtml = (it, cls = '') => it ? `<div class="item ${cls} ${it.skip ? 'skip' : ''}"><div class="by">${it.kind === 'img' ? '🎨' : '✍️'} ${esc(it.byName)}</div>${it.kind === 'img' ? `<img src="${it.img}" alt="">` : `<div class="txt">${esc(it.text)}</div>`}${it.likes ? `<div class="likes">❤️ ${it.likes}</div>` : ''}</div>` : '';
 
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'draw?r=' + S.room, S.room, S.phase !== 'lobby'); };
 function render() {
-  if (!S) return;
+  if (!S) return; cornerQR();
   $('#hdr').textContent = S.phase === 'play' ? `шаг ${S.step + 1} из ${S.steps}` : S.phase === 'reveal' ? `цепочка ${S.reveal.chain + 1} из ${S.chainsCount}` : '';
   $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
   $('#skipBtn').style.display = S.phase === 'play' ? '' : 'none';

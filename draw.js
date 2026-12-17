@@ -328,6 +328,25 @@ async function handle(req, res, u) {
     broadcast(R);
     return true;
   }
+  if (req.method === 'GET' && p === '/draw/api/players') { // список для экрана «Вы кто-то из них?»
+    const R = getRoom(u.searchParams.get('room'));
+    if (!R) { H.json(res, 404, { error: 'Комната не найдена' }); return true; }
+    H.json(res, 200, { phase: R.phase, players: R.players.map((x) => ({ id: x.id, name: x.name, color: x.color, online: x.streams.size > 0 })) });
+    return true;
+  }
+  if (req.method === 'POST' && p === '/draw/api/rejoin') { // вернуться в игру за выбранного игрока
+    const body = await H.readBody(req);
+    const R = getRoom(body.room);
+    if (!R) throw new Error('Комната не найдена — проверьте код на экране игры');
+    const pl = R.players.find((x) => x.id === Number(body.id));
+    if (!pl) throw new Error('Такого игрока уже нет в игре');
+    pl.token = token(); // старое устройство больше не сможет подключиться
+    for (const r of pl.streams) { sendTo(r, { replaced: true }); try { r.end(); } catch { /* */ } }
+    pl.streams.clear();
+    H.json(res, 200, { token: pl.token, room: R.code });
+    broadcast(R);
+    return true;
+  }
   if (req.method === 'POST' && p === '/draw/api/join') {
     const body = await H.readBody(req);
     const R = getRoom(body.room);

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Глубина — главный экран</title>
 <script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
 <style>
   :root { --bg: #04121c; --panel: rgba(120, 220, 255, .06); --line: rgba(140, 220, 255, .16); --text: #e6f7ff; --muted: #7fa6b8;
     --cyan: #4fe3ff; --red: #ff4d5e; --amber: #ffb547; --green: #47f5a2; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -72,6 +73,21 @@
   #event.pitch { background: rgba(4,24,48,.95); border-color: #4da3ff; }
   #event .emo { font-size: 4.5em; line-height: 1; animation: breathe 2s ease-in-out infinite; }
   #event .order2 { font-size: 2em; font-weight: 900; color: #ffd1ec; margin: .3em 0; }
+  .comp.flash rect.room { fill: rgba(71,245,162,.45) !important; transition: none; }
+  .fx { font: 900 26px system-ui; fill: #47f5a2; animation: fxup 1.4s ease-out forwards; }
+  @keyframes fxup { from { transform: translateY(0); opacity: 1 } to { transform: translateY(-40px); opacity: 0 } }
+  .pdot text { font: 800 11px system-ui; fill: #02202c; text-anchor: middle; }
+  .pcount { font: 800 16px system-ui; fill: #ffd77a; text-anchor: middle; }
+  #celeb { position: absolute; left: 50%; top: 22vh; transform: translate(-50%, -50%); z-index: 7; text-align: center; pointer-events: none; display: none; }
+  #celeb.on { display: block; animation: celin .5s cubic-bezier(.3,1.6,.5,1) both; }
+  #celeb .e { font-size: 7em; line-height: 1; animation: wob 1.2s ease-in-out infinite; }
+  #celeb .t { font-size: 2.6em; font-weight: 900; text-shadow: 0 4px 24px rgba(0,0,0,.8); background: rgba(2,10,18,.75); padding: .2em .8em; border-radius: 16px; margin-top: .2em; white-space: nowrap; }
+  @keyframes celin { from { transform: translate(-50%, -50%) scale(.3); opacity: 0 } to { transform: translate(-50%, -50%) scale(1); opacity: 1 } }
+  @keyframes wob { 0%,100% { transform: rotate(-8deg) } 50% { transform: rotate(8deg) scale(1.08) } }
+  #result.blinky { animation: resin .35s ease both, rblink 1s ease-in-out .4s 10; }
+  @keyframes rblink { 50% { filter: brightness(1.8); box-shadow: 0 0 30px rgba(255,255,255,.35); } }
+  #event.radio { background: rgba(4,20,40,.95); border-color: #4fe3ff; }
+  #event .scr { font: 900 3.6em var(--mono); letter-spacing: .25em; color: #9fe3ff; margin: .2em 0; }
   #reacts { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
   .fl { position: absolute; font-size: 3.2em; animation: floatup 2.6s ease-out forwards; text-align: center; }
   .fl small { display: block; font-size: .28em; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000; }
@@ -219,6 +235,7 @@
   <div id="flash"></div>
   <div id="event"></div>
   <div id="result"></div>
+  <div id="celeb"><div class="e"></div><div class="t"></div></div>
   <div id="screen"></div>
 </div>
 <div id="reacts"></div>
@@ -281,6 +298,8 @@ function connect() {
   es.onmessage = (e) => {
     const d = JSON.parse(e.data);
     if (d.react) return showReact(d.react);
+    if (d.flash) return flashComp(d.flash.comp);
+    if (d.celebrate) return celebrate(d.celebrate.emoji, d.celebrate.text, d.celebrate.say);
     const prev = S;
     S = d;
     off = S.now - Date.now();
@@ -322,7 +341,7 @@ function sounds(a, b) {
     const ev = b.event;
     const delay = { cat: 300, rollcall: 0, show: 700 }[ev.type] ?? 1600;
     setTimeout(() => say({ alarm: `Тревога! ${ev.title}. ${ev.comp}.`, order: `Внимание! Срочный приказ: ${ev.title}.`, reactor: 'Тревога! Реактор нестабилен. Нужны двое.', silence: 'Режим тишины. Не трогайте телефоны.',
-      cat: 'Внимание! Корабельный кот уснул на пульте управления!', show: `Приказ штаба! ${ev.title}`, rollcall: ev.title, pitch: 'Сильная качка! Держите равновесие!' }[ev.type]), delay);
+      cat: 'Внимание! Корабельный кот уснул на пульте управления!', show: `Приказ штаба! ${ev.title}`, rollcall: ev.title, pitch: 'Сильная качка! Держите равновесие!', radio: 'Радиоперехват! Расшифруйте сообщение врага.' }[ev.type]), delay);
   }
   if (b.darkUntil > b.now && !(a.darkUntil > a.now)) { beep(140, .6, 'sawtooth', .12); say('Отказ освещения.'); }
   if (b.phase === 'meeting' && a.phase !== 'meeting') {
@@ -369,7 +388,7 @@ function buildSub() {
     const x = x0 + i * w;
     h += `<g class="comp" data-comp="${esc(c)}"><rect class="room" x="${x + 4}" y="140" width="${w - 8}" height="130" rx="10"/><rect class="water" x="${x + 4}" y="270" width="${w - 8}" height="0" rx="6"/>`;
     for (let k = 0; k < 2; k++) h += `<circle cx="${x + w * (k ? .7 : .3)}" cy="170" r="9" fill="#0b2230" stroke="#6aa6bd" stroke-width="2"/><circle cx="${x + w * (k ? .7 : .3)}" cy="170" r="4" fill="#ffd77a" opacity=".7"/>`;
-    h += `<text x="${x + w / 2}" y="240">${esc(SHORT[c])}</text></g>`;
+    h += `<text x="${x + w / 2}" y="252">${esc(SHORT[c])}</text><g class="dots" data-x="${x}" data-w="${w}"></g></g>`;
   });
   h += '</g>';
   for (let i = 0; i < 9; i++) h += `<circle class="bubble" cx="${30 + Math.random() * 20}" cy="${190 + Math.random() * 30}" r="${3 + Math.random() * 6}" style="animation-duration:${2.5 + Math.random() * 3}s;animation-delay:${-Math.random() * 4}s"/>`;
@@ -378,6 +397,38 @@ function buildSub() {
 }
 buildSub();
 
+function flashComp(comp) {
+  const g = document.querySelector(`.comp[data-comp="${comp}"]`);
+  if (!g) return;
+  g.classList.add('flash'); setTimeout(() => g.classList.remove('flash'), 900);
+  const r = g.querySelector('rect.room');
+  const x = Number(r.getAttribute('x')) + Number(r.getAttribute('width')) / 2;
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t.setAttribute('x', x - 8); t.setAttribute('y', 200); t.setAttribute('class', 'fx'); t.textContent = '✓';
+  g.appendChild(t); setTimeout(() => t.remove(), 1500);
+  beep(1320, .08, 'sine', .05);
+}
+let celebT = null;
+function celebrate(emoji, text, voice) {
+  const c = $('#celeb');
+  c.querySelector('.e').textContent = emoji; c.querySelector('.t').textContent = text;
+  c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  clearTimeout(celebT); celebT = setTimeout(() => c.classList.remove('on'), 6000);
+  if (voice) say(voice);
+}
+function renderMap() {
+  const m = S.map;
+  document.querySelectorAll('.comp').forEach((g) => {
+    const box = g.querySelector('.dots'); if (!box) return;
+    const x = Number(box.dataset.x), w = Number(box.dataset.w), comp = g.dataset.comp;
+    let h = '';
+    if (m && m.players) {
+      const ps = m.players.filter((p) => p.comp === comp);
+      ps.forEach((p, i) => { const row = Math.floor(i / 6), col = i % 6, n = Math.min(6, ps.length - row * 6); const cx = x + w / 2 + (col - (n - 1) / 2) * 22, cy = 202 + row * 22; h += `<g class="pdot"><circle cx="${cx}" cy="${cy}" r="10" fill="${p.color}" stroke="#02202c" stroke-width="2"/><text x="${cx}" y="${cy + 4}">${esc(p.name.slice(0, 1).toUpperCase())}</text></g>`; });
+    } else if (m && m.counts && m.counts[comp]) h = `<text class="pcount" x="${x + w / 2}" y="212">👤 ${m.counts[comp]}</text>`;
+    box.innerHTML = h;
+  });
+}
 function markComps() {
   const ev = S.phase === 'watch' ? S.event : null;
   const fl = new Set((S.flooded || []).map((f) => f.comp));
@@ -405,6 +456,7 @@ function renderDash() {
   $('#plBtn').style.display = S.phase === 'lobby' ? 'none' : '';
   $('#stopBtn').style.display = S.phase === 'lobby' ? 'none' : '';
   markComps();
+  renderMap();
 }
 
 function renderEvent() {
@@ -428,6 +480,9 @@ function renderEvent() {
         <div class="timer" id="evTimer">${left(ev.endsAt)}</div>
         <div class="holdbar">${Array.from({ length: ev.holdNeed }, (_, i) => `<i class="${i < ev.hold ? 'on' : ''}"></i>`).join('')}</div>
         <div class="names">Держат сейчас: ${chips(ev.holders, 'никто')}</div>`;
+    } else if (ev.type === 'radio') {
+      html = `<div class="t">📻 Радиоперехват</div><div class="c" style="color:#bfeeff">Буквы перепутаны — какое это слово? Ответ вводите на телефоне. Кто расшифрует — получит подсказку о шпионе.</div>
+        <div class="scr">${esc(ev.scrambled || '')}</div><div class="timer" id="evTimer">${left(ev.endsAt)}</div>`;
     } else if (ev.type === 'cat') {
       html = `<div class="emo">🐈💤</div><div class="t">Мурзик уснул на пульте!</div><div class="c" style="color:#ffe2b0">Первый, кто погладит его на телефоне, получит бонус. Иначе он нажмёт хвостом не ту кнопку.</div><div class="timer" id="evTimer">${left(ev.endsAt)}</div>`;
     } else if (ev.type === 'show') {
@@ -449,11 +504,19 @@ function renderEvent() {
   if (le && S.phase === 'watch' && !ev && le.at !== resultShownAt) {
     resultShownAt = le.at;
     r.className = 'on ' + (le.ok ? 'ok' : 'bad');
-    const last = [...S.log].reverse().find((l) => l.kind === 'ok' || l.kind === 'bad' || /^(🐈|🎭|🫡|😴|🛠)/.test(l.text));
+    const last = [...S.log].reverse().find((l) => l.kind === 'ok' || l.kind === 'bad' || /^(🐈|🎭|🫡|😴|🛠|📻)/.test(l.text));
     r.textContent = last ? last.text : le.title;
-    clearTimeout(r._t); r._t = setTimeout(() => (r.className = ''), 7000);
+    r.classList.add('blinky');
+    const C = {
+      cat: le.ok ? ['🐈', `${le.petter} погладил(а) Мурзика!`, `Мурзик доволен. Спасибо, ${le.petter}!`] : ['🙀', 'Мурзика никто не погладил…', 'Мурзик обиделся.'],
+      rollcall: le.ok ? ['🫡', `${le.target} на посту!`, `${le.target} на посту!`] : ['😴', `${le.target} спит на посту!`, `${le.target} спит на посту!`],
+      show: le.ok ? ['🎭', 'Приказ штаба выполнен!', 'Штаб доволен!'] : null,
+      radio: le.ok ? ['📻', `${le.solver} расшифровал(а) перехват!`, 'Перехват расшифрован! Подсказка на экране.'] : ['📻', 'Перехват не расшифрован', null],
+    }[le.type];
+    if (C) celebrate(C[0], C[1], C[2]);
+    clearTimeout(r._t); r._t = setTimeout(() => (r.className = ''), 12000);
   }
-  if (S.phase !== 'watch' || ev) r.className = '';
+  if (S.phase !== 'watch' || (ev && ev.type !== 'cat' && ev.type !== 'rollcall')) r.className = '';
 }
 
 function pcards(opts = {}) {
@@ -576,8 +639,9 @@ function jokeHtml() {
   return '';
 }
 
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'sub?r=' + S.room, S.room, S.phase !== 'lobby'); };
 function render() {
-  if (!S) return;
+  if (!S) return; cornerQR();
   renderDash(); renderEvent(); renderScreen(); tickUI();
 }
 

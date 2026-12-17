@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Табло — главный экран</title>
+<title>Знаток — главный экран</title>
 <script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
 <style>
   :root { --bg: #060c2e; --blue: #1238a8; --blue2: #0b2470; --gold: #ffc93c; --gold2: #ffe08a; --text: #f3f6ff; --muted: #9aa6d6; --line: rgba(160,180,255,.2);
     --green: #3ee08a; --red: #ff5d6c; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -97,6 +98,11 @@
   .fl { position: absolute; font-size: 3em; animation: floatup 2.6s ease-out forwards; text-align: center; }
   .fl small { display: block; font-size: .28em; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000; }
   @keyframes floatup { from { transform: translateY(0) scale(.6); opacity: 0 } 15% { opacity: 1; transform: translateY(-4vh) scale(1.1) } to { transform: translateY(-30vh) scale(1); opacity: 0 } }
+  #pauseOv { position: absolute; inset: 0; z-index: 15; background: rgba(3,6,25,.78); backdrop-filter: blur(3px); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vh; text-align: center; }
+  #pauseOv.on { display: flex; }
+  #pauseOv .p1 { font: 900 5em var(--serif); color: var(--gold); letter-spacing: .1em; }
+  #pauseOv .p2 { font-size: 1.4em; color: var(--muted); }
+  #undoBtn:disabled { opacity: .35; }
   #offline { position: fixed; inset: 0; background: rgba(3,6,25,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #14206b; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
 </style>
@@ -104,8 +110,10 @@
 <body>
 <div id="app">
   <header>
-    <span class="logo">ТАБЛО</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="logo">ЗНАТОК</span><span class="tag" id="hdr"></span><span class="grow"></span>
     <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="pauseBtn">⏸ Пауза</button>
+    <button class="ghost" id="undoBtn">↶ Назад</button>
     <button class="ghost" id="advBtn">Дальше ⏭</button>
     <button class="ghost" id="plBtn">👥 Игроки</button>
     <button class="ghost" id="stopBtn">⏹ Завершить</button>
@@ -113,6 +121,7 @@
     <button class="ghost" id="fsBtn">⛶</button>
   </header>
   <section id="stage"></section>
+  <div id="pauseOv"><div class="p1">⏸ ПАУЗА</div><div class="p2" id="pauseTxt">Ведущий остановил игру</div><div class="row" style="justify-content:center;margin-top:1em"><button id="resumeBtn">▶ Продолжить</button></div></div>
   <div id="scores"></div>
 </div>
 <div class="modal" id="pmodal"><div class="box"><div class="row"><b style="font-size:1.3em">👥 Игроки и счёт</b><span class="grow"></span><button class="ghost" data-close>✕</button></div>
@@ -151,6 +160,9 @@ async function act(type, extra = {}) {
 }
 $('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 $('#advBtn').onclick = () => act('advance');
+$('#pauseBtn').onclick = () => act('pause');
+$('#resumeBtn').onclick = () => act('pause');
+$('#undoBtn').onclick = () => { if (S && S.undo && confirm(`Отменить последнее действие: ${S.undo}?\nИгра встанет на паузу.`)) act('undo'); };
 $('#stopBtn').onclick = () => { if (confirm('Завершить игру и вернуться в лобби?')) act('lobby'); };
 $('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; if (!sound) try { speechSynthesis.cancel(); } catch (e) {} };
 $('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
@@ -168,7 +180,8 @@ function say(t, rate = 1.05) { if (!sound || !('speechSynthesis' in window)) ret
 function sounds(a, b) {
   if (!a) return;
   const pc = a.phase !== b.phase;
-  if (pc && b.phase === 'read' && b.settings.voice && b.cur && b.cur.q) say(b.cur.q, 1.1);
+  if (b.paused && !a.paused) { try { speechSynthesis.cancel(); } catch (e) {} beep(300, .3, 'triangle', .12); }
+  if (pc && b.phase === 'read' && b.settings.voice && b.cur && b.cur.q && !b.paused) say(b.cur.q, 1.1);
   if (pc && b.phase === 'buzz' && a.phase === 'read') beep(880, .25, 'sine', .18);
   if (pc && b.phase === 'answer') { try { speechSynthesis.cancel(); } catch (e) {} beep(1200, .12, 'square', .1); beep(1600, .2, 'square', .1, .1); }
   if (pc && b.phase === 'reveal' && b.cur) { if (b.cur.result && b.cur.result.ok) { beep(660, .12); beep(990, .35, 'sine', .15, .12); } else beep(220, .5, 'sawtooth', .08); }
@@ -210,7 +223,7 @@ function showReact(r) {
 }
 
 // ——— свои темы ———
-const TEMPLATE = `// Свои темы для «Табло». Строки, начинающиеся с //, — комментарии.
+const TEMPLATE = `// Свои темы для «Знатока». Строки, начинающиеся с //, — комментарии.
 // Тема: Название — затем вопросы: цена | вопрос | ответ | неверный 1 | неверный 2 | неверный 3
 // Неверные варианты нужны только для автоматической проверки (когда нет ведущего).
 // Можно и без цены — тогда вопросы идут по порядку: 100, 200, 300…
@@ -266,7 +279,7 @@ $('#tText').oninput = () => { $('#tInfo').innerHTML = topicsInfo(parseTopics($('
 $('#tSave').onclick = async () => { const t = $('#tText').value; const r = parseTopics(t); localStorage.setItem('quiz_topics', t); if (await act('topics', { themes: r.themes, finals: r.finals })) { toast(`Сохранено: тем ${r.themes.length}, финалов ${r.finals.length}`); $('#tmodal').classList.remove('on'); } };
 $('#tTemplate').onclick = () => { $('#tText').value = ($('#tText').value.trim() ? $('#tText').value.trim() + '\n\n' : '') + TEMPLATE; $('#tText').oninput(); };
 $('#tClear').onclick = () => { if (confirm('Очистить свои темы?')) { $('#tText').value = ''; $('#tText').oninput(); } };
-$('#tDownload').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + TEMPLATE], { type: 'text/plain;charset=utf-8' })); a.download = 'tablo-temy.txt'; a.click(); };
+$('#tDownload').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + TEMPLATE], { type: 'text/plain;charset=utf-8' })); a.download = 'znatok-temy.txt'; a.click(); };
 $('#tFile').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   const buf = await f.arrayBuffer();
@@ -327,6 +340,8 @@ function renderStage() {
   $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
   $('#advBtn').style.display = ['round', 'read', 'buzz', 'reveal', 'final_bet', 'final_answer', 'final_reveal'].includes(S.phase) ? '' : 'none';
   $('#stopBtn').style.display = $('#plBtn').style.display = S.phase === 'lobby' ? 'none' : '';
+  $('#pauseBtn').style.display = ['lobby', 'end'].includes(S.phase) ? 'none' : '';
+  $('#undoBtn').style.display = S.phase === 'lobby' ? 'none' : '';
 
   if (S.phase === 'lobby') {
     const base = (S.info && S.info.urls[0]) || location.origin + '/';
@@ -339,7 +354,7 @@ function renderStage() {
     el.innerHTML = `<div class="lobby">
       <div><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room">код комнаты <b>${esc(S.room)}</b></div></div>
       <div>
-        <div class="big" style="font-size:2.4em">Добро пожаловать на «Табло»!</div>
+        <div class="big" style="font-size:2.4em">Добро пожаловать в «Знаток»!</div>
         <p class="muted">Отсканируйте QR‑код телефоном или откройте адрес и введите код комнаты.</p>
         <div class="plist">${players.map((p) => { const role = p.role === 'host' ? '<span class="rtag host">ведущий</span>' : st.mode === 'classic' ? (st.trio.includes(p.id) ? '<span class="rtag">играет</span>' : '<span class="rtag spec">зритель</span>') : ''; return `<span class="chip ${st.trio.includes(p.id) && st.mode === 'classic' ? 'on' : ''}" data-trio="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} ${role}<span class="x" data-kick="${p.id}">✕</span></span>`; }).join('') || '<span class="muted">Ждём игроков…</span>'}</div>
         ${st.mode === 'classic' ? `<div class="muted" style="margin-bottom:.6em">Нажмите на имена, чтобы выбрать тройку игроков (${st.trio.length}/3) · <a href="#" id="rndTrio" style="color:var(--gold)">случайная тройка</a></div>` : ''}
@@ -426,14 +441,23 @@ function renderStage() {
   }
 }
 
-function render() { if (!S) return; renderStage(); renderScores(); renderPm(); tick(); }
+function renderPause() {
+  $('#pauseBtn').textContent = S.paused ? '▶ Продолжить' : '⏸ Пауза';
+  $('#undoBtn').disabled = !S.undo; $('#undoBtn').title = S.undo ? 'Отменить: ' + S.undo : 'Отменять нечего';
+  $('#pauseOv').classList.toggle('on', !!S.paused && S.phase !== 'lobby');
+  const last = S.log.length ? S.log[S.log.length - 1].text : '';
+  $('#pauseTxt').textContent = last.startsWith('↶') ? last + ' — продолжайте, когда будете готовы' : 'Ведущий остановил игру';
+}
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'quiz?r=' + S.room, S.room, S.phase !== 'lobby'); };
+function render() { if (!S) return; cornerQR(); renderStage(); renderScores(); renderPm(); renderPause(); tick(); }
+const remain = () => (S.paused ? (S.paused.left == null ? null : Math.ceil(S.paused.left / 1000)) : left(S.endsAt));
 function tick() {
   if (!S) return;
-  document.querySelectorAll('[data-live]').forEach((x) => (x.textContent = left(S.endsAt) + ' с'));
+  document.querySelectorAll('[data-live]').forEach((x) => { const r = remain(); x.textContent = r == null ? '⏸' : r + ' с'; });
   const tb = $('#tb');
   if (tb && S.endsAt) {
     const total = { read: 0, buzz: S.cur && S.cur.lastWrong ? 5 : 7, answer: S.settings.judge === 'auto' ? 10 : 12, final_answer: 50 }[S.phase] || 10;
-    const l = Math.max(0, (S.endsAt - now()) / 1000);
+    const l = S.paused ? (S.paused.left || 0) / 1000 : Math.max(0, (S.endsAt - now()) / 1000);
     tb.style.width = S.phase === 'read' ? '100%' : Math.min(100, l / total * 100) + '%';
     tb.style.background = S.phase === 'read' ? 'rgba(255,255,255,.25)' : S.phase === 'buzz' ? 'var(--green)' : 'var(--gold)';
   }

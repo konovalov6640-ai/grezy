@@ -6,6 +6,7 @@
 <title>Грёзы — игровое поле</title>
 <link rel="stylesheet" href="/style.css">
 <script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
 <style>
   body { overflow: hidden; font-size: clamp(14px, 1.15vw, 26px); }
   #wrap { display: grid; grid-template-columns: minmax(260px, 26vw) 1fr; height: 100vh; }
@@ -298,8 +299,9 @@ function renderStage() {
   }
 }
 
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'p?r=' + S.room, S.room, S.phase !== 'lobby'); };
 function render() {
-  if (!S) return;
+  if (!S) return; cornerQR();
   if (S.target !== lastBoardTarget) buildBoard();
   renderTokens();
   renderScores();

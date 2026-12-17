@@ -428,6 +428,21 @@ const server = http.createServer(async (req, res) => {
       const r = rooms.get(normCode(u.searchParams.get('code')));
       return json(res, r ? 200 : 404, r ? { ok: true, players: r.players.length, phase: r.phase } : { error: 'Комната не найдена — проверьте код на экране игры' });
     }
+    if (req.method === 'GET' && p === '/api/players') {
+      if (!useRoom(u.searchParams.get('room'))) return json(res, 404, { error: 'Комната не найдена' });
+      return json(res, 200, { phase: G.phase, players: G.players.map((x) => ({ id: x.id, name: x.name, color: x.color, online: x.streams.size > 0 })) });
+    }
+    if (req.method === 'POST' && p === '/api/rejoin') {
+      const body = await readBody(req);
+      if (!useRoom(body.room)) throw new Error('Комната не найдена — проверьте код на экране игры');
+      const pl = G.players.find((x) => x.id === Number(body.id));
+      if (!pl) throw new Error('Такого игрока уже нет в игре');
+      pl.token = token();
+      for (const r of pl.streams) { sendTo(r, { replaced: true }); try { r.end(); } catch { /* */ } }
+      pl.streams.clear();
+      json(res, 200, { token: pl.token, room: G.code });
+      return broadcast();
+    }
     if (req.method === 'POST' && p === '/api/join') {
       const body = await readBody(req);
       if (!useRoom(body.room)) throw new Error('Комната не найдена — проверьте код на экране игры');
@@ -468,7 +483,7 @@ server.on('error', (e) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   if (HOSTED) {
-    console.log(`Игры запущены на порту ${PORT}. Грёзы: ${PUBLIC_URL || ''}/tv  Глубина: ${PUBLIC_URL || ''}/sub/tv  Табло: ${PUBLIC_URL || ''}/quiz/tv  Телефон: ${PUBLIC_URL || ''}/draw/tv`);
+    console.log(`Игры запущены на порту ${PORT}. Грёзы: ${PUBLIC_URL || ''}/tv  Глубина: ${PUBLIC_URL || ''}/sub/tv  Знаток: ${PUBLIC_URL || ''}/quiz/tv  Телефон: ${PUBLIC_URL || ''}/draw/tv`);
     return;
   }
   const info = netInfo();

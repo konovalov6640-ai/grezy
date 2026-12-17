@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#060c2e">
-<title>Табло</title>
+<title>Знаток</title>
 <style>
   :root { --bg: #060c2e; --blue: #1238a8; --blue2: #0b2470; --gold: #ffc93c; --text: #f3f6ff; --muted: #9aa6d6; --line: rgba(160,180,255,.2); --green: #3ee08a; --red: #ff5d6c; --mono: ui-monospace, Menlo, Consolas, monospace; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -44,6 +44,9 @@
   .q { font: 600 1.25em/1.35 Georgia, serif; }
   .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(6,12,46,.96) 30%); }
   .bottom button { flex: 1; }
+  #pauseOv { position: fixed; inset: 0; z-index: 30; background: rgba(3,6,25,.88); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 20px; }
+  #pauseOv.on { display: flex; }
+  .ctl { display: flex; gap: 8px; margin: .6em 0; } .ctl button { flex: 1; padding: .75em .4em; font-size: .95em; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%); background: #14206b; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
 </style>
 </head>
@@ -51,6 +54,8 @@
 <div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="muted" id="meRole"></span><span class="grow"></span><span id="score"></span></div>
 <div id="app"></div>
 <div class="bottom" id="bottom" style="display:none"></div>
+<div id="pauseOv"><div style="font:900 2.6em Georgia,serif;color:var(--gold)">⏸ ПАУЗА</div><div class="muted">Ведущий остановил игру. Ждём…</div></div>
+<script src="/rejoin.js"></script>
 <script>
 'use strict';
 const $ = (s) => document.querySelector(s);
@@ -71,17 +76,20 @@ async function act(type, extra = {}) { const r = await post('/quiz/api/act', { t
 
 function showJoin(msg) {
   $('#top').style.display = 'none'; setBottom('');
-  $('#app').innerHTML = `<div class="hero"><div class="logo">ТАБЛО</div><div class="muted">викторина</div></div>
+  $('#app').innerHTML = `<div class="hero"><div class="logo">ЗНАТОК</div><div class="muted">викторина</div></div><div id="rejoinBox"></div>
     <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
     <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('quiz_name') || localStorage.getItem('sub_name') || '')}">
     <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Войти в игру</button>
     ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/quiz/api', room, toast, onToken: (t, r, nm) => { room = r; localStorage.setItem('quiz_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame && false) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые игроки смогут войти в следующей партии.'; $('#rejoinBox').appendChild(n); } else if (x.inGame) { const n = document.createElement('p'); n.className = 'muted'; n.style.margin = '0 0 8px'; n.textContent = 'Или войдите как новый игрок:'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
   const go = async () => {
     const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
     const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
     if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
     const r = await post('/quiz/api/join', { name, room: code });
-    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; return toast(r.error); }
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
     room = r.room; localStorage.setItem('quiz_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('quiz_name', name);
     connect();
   };
@@ -94,6 +102,7 @@ function connect() {
   es = new EventSource('/quiz/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
   es.onmessage = (e) => {
     const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
     if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('quiz_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
     const prev = S; S = d; off = S.now - Date.now();
     if (S.phase === 'buzz' && S.cur && S.cur.openAt !== lastOpenAt) { lastOpenAt = S.cur.openAt; localOpen = performance.now(); if (S.me.role === 'player' && !S.cur.tried.includes(S.me.id)) buzzv(40); }
@@ -125,7 +134,8 @@ function render() {
   $('#score').textContent = me.role === 'player' && S.phase !== 'lobby' ? me.score : '';
   const ae = document.activeElement;
   if (ae && (ae.id === 'finalText' || ae.id === 'betInput')) { tick(); return; }
-  const key = JSON.stringify([S.phase, me, S.board, c, f, S.options, S.auction, S.chooserId, S.players.map((p) => [p.id, p.score, p.role])]);
+  $('#pauseOv').classList.toggle('on', !!S.paused && me.role !== 'host');
+  const key = JSON.stringify([S.phase, me, S.board, c, f, S.options, S.auction, S.chooserId, S.players.map((p) => [p.id, p.score, p.role]), S.paused, S.undo]);
   if (key === lastKey) { tick(); return; }
   lastKey = key;
   const app = $('#app');
@@ -268,7 +278,11 @@ function renderHost(app) {
     h = `<h2>Финал: проверка</h2><div class="card"><div class="muted">Правильный ответ</div><div class="ans">${esc(f.answer)}</div></div>`;
     if (r) h += `<div class="card"><b>${esc(P(r.id) ? P(r.id).name : '')}</b> (ставка ${r.bet}) ответил(а):<div class="ans" style="color:var(--text)">${esc(r.answer || '—')}</div></div>` + (r.ok === null ? '<div class="judge"><button class="ok" id="jOk">✓ Засчитать</button><button class="no" id="jNo">✗ Не засчитывать</button></div>' : `<p class="center">${r.ok ? '✓ засчитано' : '✗ не засчитано'}</p>`);
   } else if (S.phase === 'end') { h = `<h2>Игра окончена</h2>` + scoreList(); setBottom('<button id="again">Сыграть ещё</button>'); }
-  app.innerHTML = h + (S.phase !== 'end' ? scoreList() : '');
+  const ctl = `<div class="ctl"><button class="${S.paused ? '' : 'ghost'}" id="hPause">${S.paused ? '▶ Продолжить' : '⏸ Пауза'}</button><button class="ghost" id="hUndo" ${S.undo ? '' : 'disabled'}>↶ Назад</button></div>${S.paused ? `<div class="card" style="border-color:var(--gold)">⏸ Игра на паузе${S.log.length && S.log[S.log.length - 1].text.startsWith('↶') ? '<br><span class="muted">' + esc(S.log[S.log.length - 1].text) + '</span>' : ''}</div>` : ''}${S.undo ? `<div class="muted" style="font-size:.8em;margin:-.3em 0 .5em">«Назад» отменит: ${esc(S.undo)}</div>` : ''}`;
+  app.innerHTML = ctl + h + (S.phase !== 'end' ? scoreList() : '');
+  $('#hPause').onclick = () => act('pause');
+  $('#hUndo').onclick = () => { if (confirm(`Отменить: ${S.undo}?\nИгра встанет на паузу.`)) act('undo'); };
+  if (S.phase === 'end') $('#hPause').style.display = 'none';
   bindBoard();
   app.querySelectorAll('[data-give]').forEach((b) => (b.onclick = () => act('catGive', { target: Number(b.dataset.give) })));
   const ok = $('#jOk'), no = $('#jNo');
@@ -278,7 +292,7 @@ function renderHost(app) {
   if (['round', 'read', 'buzz', 'reveal', 'final_bet', 'final_answer'].includes(S.phase)) { setBottom('<button class="ghost" id="adv">Дальше ⏭</button>'); $('#adv').onclick = () => act('advance'); }
 }
 
-function tick() { if (!S) return; document.querySelectorAll('[data-live]').forEach((x) => (x.textContent = left(S.endsAt) + ' с')); }
+function tick() { if (!S) return; document.querySelectorAll('[data-live]').forEach((x) => (x.textContent = S.paused ? '⏸ пауза' : left(S.endsAt) + ' с')); }
 setInterval(tick, 300);
 connect();
 </script>
