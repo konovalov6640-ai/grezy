@@ -14,6 +14,9 @@ const { cardSvg } = require('./cardart');
 const sub = require('./sub');
 const quiz = require('./quiz');
 const draw = require('./draw');
+const art = require('./art');
+const bunkerGame = require('./bunker');
+const dip = require('./dip');
 
 const PORT = Number(process.env.PORT) || 8080;
 // Публичный адрес на хостинге. Render задаёт RENDER_EXTERNAL_URL сам; можно указать PUBLIC_URL вручную.
@@ -46,7 +49,7 @@ function loadCustom() {
 
 // ——— комнаты ———
 const rooms = new Map();
-const codeTaken = (c) => rooms.has(c) || sub.hasRoom(c) || quiz.hasRoom(c) || draw.hasRoom(c);
+const codeTaken = (c) => rooms.has(c) || sub.hasRoom(c) || quiz.hasRoom(c) || draw.hasRoom(c) || art.hasRoom(c) || bunkerGame.hasRoom(c) || dip.hasRoom(c);
 let G = null; // текущая комната (Node однопоточный — выставляем перед каждой операцией)
 
 function makeCode() {
@@ -382,7 +385,7 @@ function serveStatic(res, rel) {
   });
 }
 
-for (const m of [sub, quiz, draw]) m.init({ readBody, json, netInfo: () => netInfo(), codeTaken });
+for (const m of [sub, quiz, draw, art, bunkerGame, dip]) m.init({ readBody, json, netInfo: () => netInfo(), codeTaken });
 
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -392,12 +395,18 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/sub/events') || p.startsWith('/sub/api/')) { if (await sub.handle(req, res, u)) return; }
     if (p.startsWith('/quiz/events') || p.startsWith('/quiz/api/')) { if (await quiz.handle(req, res, u)) return; }
     if (p.startsWith('/draw/events') || p.startsWith('/draw/api/') || p.startsWith('/draw/img/')) { if (await draw.handle(req, res, u)) return; }
+    if (p.startsWith('/art/events') || p.startsWith('/art/api/') || p.startsWith('/art/card/')) { if (await art.handle(req, res, u)) return; }
+    if (p.startsWith('/bunker/events') || p.startsWith('/bunker/api/')) { if (await bunkerGame.handle(req, res, u)) return; }
+    if (p.startsWith('/dip/events') || p.startsWith('/dip/api/')) { if (await dip.handle(req, res, u)) return; }
     if (req.method === 'GET' && p === '/api/which') {
       const c = normCode(u.searchParams.get('code'));
       if (rooms.has(c)) return json(res, 200, { game: 'grezy', url: '/p?r=' + c });
       if (sub.hasRoom(c)) return json(res, 200, { game: 'sub', url: '/sub?r=' + c });
       if (quiz.hasRoom(c)) return json(res, 200, { game: 'quiz', url: '/quiz?r=' + c });
       if (draw.hasRoom(c)) return json(res, 200, { game: 'draw', url: '/draw?r=' + c });
+      if (art.hasRoom(c)) return json(res, 200, { game: 'art', url: '/art?r=' + c });
+      if (bunkerGame.hasRoom(c)) return json(res, 200, { game: 'bunker', url: '/bunker?r=' + c });
+      if (dip.hasRoom(c)) return json(res, 200, { game: 'dip', url: '/dip?r=' + c });
       return json(res, 404, { error: 'Комната не найдена — проверьте код на экране игры' });
     }
     if (req.method === 'GET' && p === '/ping') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end('ok'); }
@@ -467,6 +476,12 @@ const server = http.createServer(async (req, res) => {
       if (p === '/quiz/tv') return serveStatic(res, 'quiz-tv.html');
       if (p === '/draw' || p === '/draw/') return serveStatic(res, 'draw.html');
       if (p === '/draw/tv') return serveStatic(res, 'draw-tv.html');
+      if (p === '/art' || p === '/art/') return serveStatic(res, 'art.html');
+      if (p === '/art/tv') return serveStatic(res, 'art-tv.html');
+      if (p === '/bunker' || p === '/bunker/') return serveStatic(res, 'bunker.html');
+      if (p === '/bunker/tv') return serveStatic(res, 'bunker-tv.html');
+      if (p === '/dip' || p === '/dip/') return serveStatic(res, 'dip.html');
+      if (p === '/dip/tv') return serveStatic(res, 'dip-tv.html');
       return serveStatic(res, p.slice(1));
     }
     res.writeHead(405); res.end();
@@ -483,7 +498,7 @@ server.on('error', (e) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   if (HOSTED) {
-    console.log(`Игры запущены на порту ${PORT}. Грёзы: ${PUBLIC_URL || ''}/tv  Глубина: ${PUBLIC_URL || ''}/sub/tv  Знаток: ${PUBLIC_URL || ''}/quiz/tv  Телефон: ${PUBLIC_URL || ''}/draw/tv`);
+    console.log(`Игры запущены на порту ${PORT}. Грёзы: ${PUBLIC_URL || ''}/tv  Глубина: ${PUBLIC_URL || ''}/sub/tv  Знаток: ${PUBLIC_URL || ''}/quiz/tv  Телефон: ${PUBLIC_URL || ''}/draw/tv  Вернисаж: ${PUBLIC_URL || ''}/art/tv  Бункер: ${PUBLIC_URL || ''}/bunker/tv  Альянсы: ${PUBLIC_URL || ''}/dip/tv`);
     return;
   }
   const info = netInfo();

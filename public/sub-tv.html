@@ -198,6 +198,8 @@
   #offline { position: fixed; inset: 0; background: rgba(2,10,18,.9); display: none; place-items: center; font-size: 1.5em; z-index: 50; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #0d2b3a; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
 </style>
+<script src="/pause.js"></script>
+<script src="/rules-voice.js"></script>
 </head>
 <body>
 <div id="app">
@@ -641,7 +643,7 @@ function jokeHtml() {
 
 const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'sub?r=' + S.room, S.room, S.phase !== 'lobby'); };
 function render() {
-  if (!S) return; cornerQR();
+  if (!S) return; if (S) RulesVoice.tv(S, 'sub'); PauseUI.tv(S, act); cornerQR();
   renderDash(); renderEvent(); renderScreen(); tickUI();
 }
 

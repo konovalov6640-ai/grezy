@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#12161d">
+<title>Альянсы</title>
+<script src="/dip-map.js"></script>
+<style>
+  :root { --bg: #12161d; --panel: rgba(255,255,255,.06); --line: rgba(255,255,255,.14); --text: #eef1f6; --muted: #9aa5b5; --acc: #ffd166; --red: #ef476f; --ok: #06d6a0;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 20% -10%, #24324a 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.1em; background: var(--acc); color: #2b1d00; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button.on { outline: 3px solid var(--acc); }
+  button:disabled { opacity: .4; }
+  input[type=text], textarea, select { width: 100%; font: inherit; font-size: 1.05em; padding: .75em .9em; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  select option { color: #000; } textarea { resize: none; height: 4.4em; }
+  .muted { color: var(--muted); } .center { text-align: center; }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(18,22,29,.93); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #clock { font: 800 1.15em var(--mono); } #clock.low { color: var(--red); }
+  #app, #mailbox { padding: 0 10px; max-width: 680px; margin: 0 auto; }
+  #app { padding-top: 10px; } #mailbox { padding-bottom: calc(env(safe-area-inset-bottom) + 110px); }
+  h2 { margin: .3em 0 .3em; font: 600 1.45em var(--serif); }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 600 2.6em var(--serif); color: var(--acc); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .9em 1em; margin: .6em 0; }
+  #map { width: 100%; aspect-ratio: 1 / 0.92; background: #0d2233; border-radius: 14px; overflow: hidden; }
+  .acts { display: flex; gap: 8px; margin-top: .5em; } .acts button { flex: 1; padding: .7em .3em; }
+  .olist div { padding: .35em 0; border-bottom: 1px solid var(--line); font-size: .95em; display: flex; gap: .4em; align-items: center; }
+  .olist div:last-child { border-bottom: 0; } .olist .sel { color: var(--acc); }
+  .hint { font-size: .9em; color: var(--muted); margin: .3em 0; line-height: 1.4; }
+  .msg { padding: .55em .7em; border-radius: 12px; background: rgba(255,255,255,.07); margin: .35em 0; font-size: .95em; }
+  .msg.mine { background: rgba(255,209,102,.1); margin-left: 2em; } .msg b { color: var(--acc); }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(18,22,29,.97) 30%); }
+  .bottom button { flex: 1; font-size: 1.1em; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4em; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: .9em; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); background: #26324a; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+  .rules li { margin: .25em 0; line-height: 1.4; }
+  .stat { font: 700 .95em var(--mono); }
+</style>
+<script src="/pause.js"></script>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="stat" id="stat"></span><span class="grow"></span><span id="clock"></span></div>
+<div id="app"></div>
+<div id="mailbox"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script src="/rejoin.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('dip_room') || '';
+const KEY = () => 'dip_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('dip_room', urlRoom); history.replaceState(null, '', '/dip'); }
+let S = null, es = null, off = 0, lastKey = '', lastMailKey = '';
+let my = {}, ordTurn = -1, selU = null, mode = null, supFrom = null;
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
+function vib(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/dip/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return false; } return true; }
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom(''); $('#mailbox').innerHTML = '';
+  $('#app').innerHTML = `<div class="hero"><div class="logo">⚔️ Альянсы</div><div class="muted">переговоры · тайные приказы · крепости</div></div><div id="rejoinBox"></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('dip_name') || localStorage.getItem('bunker_name') || '')}">
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Войти в игру</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/dip/api', room, toast, onToken: (t, r) => { room = r; localStorage.setItem('dip_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые игроки смогут войти в следующей партии.'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/dip/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
+    room = r.room; localStorage.setItem('dip_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('dip_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/dip/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('dip_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (S.turn !== ordTurn && S.me.orders) { my = {}; for (const [id, o] of Object.entries(S.me.orders)) if (o) my[id] = o; ordTurn = S.turn; selU = null; mode = null; }
+    if (prev && prev.phase !== S.phase && S.phase === 'orders') vib([60, 40, 60]);
+    if (prev && S.me.inbox.length > prev.me.inbox.length && !S.me.inbox[S.me.inbox.length - 1].mine) { vib([30, 30, 30]); toast('📨 Новое письмо'); }
+    render(); PauseUI.phone(S);
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+
+// ——— карта и приказы ———
+const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+const G = (id) => (S.regions || []).find((g) => g.id === id);
+const adj = (id) => { const g = G(id); if (!g) return []; return DIRS.map(([a, b]) => `${g.q + a},${g.r + b}`).filter((k) => G(k)); };
+const unitAt = (id) => (S.units || []).find((u) => u.at === id);
+const U = (uid) => (S.units || []).find((u) => u.id === uid);
+const P = (pid) => S.players.find((p) => p.id === pid) || { name: '—', color: '#999' };
+const nm = (id) => (G(id) || {}).name || '?';
+function orderText(u, o) {
+  if (!o || o.type === 'hold') return `🛡 стоит в ${esc(nm(u.at))}`;
+  if (o.type === 'move') return `➡️ ${esc(nm(u.at))} → <b>${esc(nm(o.to))}</b>`;
+  const tu = unitAt(o.from);
+  return `🤝 ${esc(nm(u.at))} поддерживает ${tu ? `<span class="dot" style="background:${P(tu.owner).color}"></span>` : ''} ${o.from === o.to ? `оборону <b>${esc(nm(o.from))}</b>` : `<b>${esc(nm(o.from))} → ${esc(nm(o.to))}</b>`}`;
+}
+let sendT = null;
+function pushOrders() { clearTimeout(sendT); sendT = setTimeout(() => act('orders', { orders: my }), 250); }
+function setOrder(uid, o) { my[uid] = o; selU = null; mode = null; supFrom = null; vib(15); pushOrders(); lastKey = ''; render(); }
+
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  const mp = S.players.find((p) => p.id === me.id);
+  $('#stat').textContent = S.regions && me.inGame ? `🏰${mp.castles} ⚔️${mp.units}` : '';
+  renderMail();
+  const key = JSON.stringify([S.phase, S.turn, S.units, S.regions && S.regions.map((g) => g.owner), my, selU, mode, supFrom, mp && mp.ready, S.phase === 'lobby' ? S.players.map((p) => p.name) : 0, S.winner, S.result && S.result.turn]);
+  if (key === lastKey) return tick();
+  lastKey = key;
+  const app = $('#app');
+  setBottom('');
+  if (S.phase === 'lobby') {
+    app.innerHTML = `<h2>Вы в игре!</h2><p class="muted">Ждём остальных: от 3 до 8 игроков.</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <div class="card rules"><b>Коротко о правилах</b><ol style="padding-left:1.2em;margin:.4em 0">
+        <li>У вас королевство: 2 крепости и 2 отряда. Цель — к концу игры владеть большим числом крепостей 🏰.</li>
+        <li><b>Переговоры:</b> договаривайтесь вслух и тайными письмами. Обещания ни к чему не обязывают!</li>
+        <li><b>Приказы:</b> все тайно и одновременно отдают каждому отряду приказ — стоять, идти в соседнюю клетку или поддержать другой отряд (даже чужой).</li>
+        <li><b>Бой:</b> сила = 1 + число поддержек. Больше — проходит и выбивает врага, поровну — все остаются на местах. Поддержку срывает нападение на поддерживающего.</li>
+        <li><b>Крепости:</b> стоите на крепости после хода — она ваша. Отрядов у вас столько, сколько крепостей: новые появляются в ваших свободных крепостях.</li></ol></div>
+      <button class="ghost" id="leave">Выйти</button>`;
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    setBottom(`<button id="start" ${S.players.length < 3 ? 'disabled' : ''}>Начать игру</button>`); $('#start').onclick = () => act('start');
+    return;
+  }
+  if (S.phase === 'end') {
+    const w = S.winner || { ranking: [], winners: [] };
+    app.innerHTML = `<h2>${w.winners.includes(me.id) ? '👑 Вы победили!' : 'Игра окончена'}</h2><p class="muted">${esc(w.reason || '')}</p><div id="map"></div>
+      <div class="card">${w.ranking.map((x, i) => `<div style="display:flex;gap:.5em;margin:.3em 0;${x.id === me.id ? 'font-weight:800' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><span class="dot" style="background:${x.color}"></span>${esc(x.name)}<span style="flex:1"></span>🏰 ${x.castles} · ⚔️ ${x.units}</div>`).join('')}</div>`;
+    DipMap.render($('#map'), S, { names: false });
+    if (me.isAdmin) { setBottom('<button id="again">Ещё партия</button>'); $('#again').onclick = () => act('start'); }
+    return;
+  }
+  if (!me.inGame) { app.innerHTML = '<h2>Партия идёт</h2><p class="muted">Вы не участвуете в этой партии — дождитесь следующей.</p>'; return; }
+  if (me.out) { app.innerHTML = '<h2>Ваше королевство пало</h2><p class="muted">Можно наблюдать за картой на экране и писать письма — союзники ещё могут пригодиться.</p>'; return; }
+  const mine = (S.units || []).filter((u) => u.owner === me.id);
+  const canOrder = S.phase === 'talk' || S.phase === 'orders';
+  if (S.phase === 'result') {
+    const r = S.result;
+    const myEv = r.orders.filter((o) => o.owner === me.id);
+    app.innerHTML = `<h2>Итоги хода ${r.turn}</h2><div id="map"></div>
+      <div class="card olist">${myEv.map((o) => `<div>${o.dead ? '💥 ' : ''}${o.type === 'move' ? (o.ok ? '✅' : '❌') + ` ${esc(nm(o.at))} → ${esc(nm(o.to))}` : o.type === 'support' ? `🤝 поддержка ${o.cut ? '<span style="color:var(--red)">сорвана ✂</span>' : 'засчитана'}` : `🛡 ${esc(nm(o.at))}`}${o.dead ? ' — <b style="color:var(--red)">отряд разбит</b>' : ''}</div>`).join('') || '<div class="muted">У вас не было отрядов</div>'}
+      ${r.captured.filter((c) => c.to === me.id).map((c) => `<div>🏰 Захвачена крепость ${esc(nm(c.at))}</div>`).join('')}${r.captured.filter((c) => c.from === me.id).map((c) => `<div style="color:var(--red)">🏰 Потеряна крепость ${esc(nm(c.at))}</div>`).join('')}
+      ${r.builds.filter((b) => b.owner === me.id).map((b) => `<div>➕ Новый отряд в ${esc(nm(b.at))}</div>`).join('')}${r.disbands.filter((b) => b.owner === me.id).map((b) => `<div style="color:var(--red)">➖ Распущен отряд в ${esc(nm(b.at))}</div>`).join('')}</div>`;
+    DipMap.render($('#map'), S, { mine: me.id, arrows: r.orders, dead: r.orders.filter((o) => o.dead).map((o) => o.at), names: true });
+    return;
+  }
+  // talk / orders
+  const hl = new Set();
+  let help = '';
+  const su = selU ? U(selU) : null;
+  if (su && mode === 'move') { adj(su.at).forEach((k) => hl.add(k)); help = 'Нажмите на подсвеченную клетку, куда идти.'; }
+  else if (su && mode === 'supSel') {
+    const near = adj(su.at);
+    for (const u of S.units) { if (u.id === su.id) continue; if (near.includes(u.at) || adj(u.at).some((k) => near.includes(k) && k !== su.at)) hl.add(u.at); }
+    help = 'Нажмите на отряд, который хотите поддержать (свой или чужой).';
+  } else if (su && mode === 'supTo' && supFrom) {
+    const near = adj(su.at);
+    if (near.includes(supFrom)) hl.add(supFrom);
+    adj(supFrom).forEach((k) => { if (near.includes(k) && k !== su.at) hl.add(k); });
+    help = 'Куда он пойдёт? Нажмите на ту же клетку — значит поддержать его оборону на месте.';
+  } else if (su) help = `Отряд в «${esc(nm(su.at))}». Что ему делать?`;
+  else help = 'Нажмите на свой отряд на карте, чтобы отдать приказ. Без приказа отряд стоит на месте.';
+  const arrows = mine.map((u) => ({ ...(my[u.id] || { type: 'hold' }), at: u.at, owner: me.id }));
+  app.innerHTML = `<div class="card" style="padding:.6em .8em"><b>${S.phase === 'talk' ? `Ход ${S.turn} · переговоры` : `Ход ${S.turn} · приказы!`}</b><div class="hint">${S.phase === 'talk' ? 'Договаривайтесь. Приказы можно готовить уже сейчас — до конца приказов их можно менять.' : 'Все отдают приказы тайно и одновременно. Нажмите «Приказы готовы», когда закончите.'}</div></div>
+    <div id="map"></div>
+    <div class="card"><div>${help}</div>${su && !mode ? `<div class="acts"><button class="ghost" id="oHold">🛡 Стоять</button><button id="oMove">➡️ Идти</button><button class="ghost" id="oSup">🤝 Поддержать</button></div>` : ''}${mode ? '<div class="acts"><button class="ghost" id="oCancel">Отмена</button></div>' : ''}</div>
+    <div class="card olist"><b>Мои приказы</b>${mine.map((u) => `<div class="${selU === u.id ? 'sel' : ''}" data-u="${u.id}">${orderText(u, my[u.id])}</div>`).join('') || '<div class="muted">отрядов нет</div>'}</div>`;
+  DipMap.render($('#map'), S, {
+    mine: me.id, sel: selU, hl, arrows, names: true,
+    onUnit: (uid) => {
+      const u = U(uid);
+      if (mode === 'supSel' && u && hl.has(u.at)) { supFrom = u.at; mode = 'supTo'; vib(10); lastKey = ''; render(); return true; }
+      if (mode) return false;
+      if (u && u.owner === me.id && canOrder) { selU = uid; mode = null; vib(10); lastKey = ''; render(); return true; }
+      return false;
+    },
+    onHex: (hid) => {
+      if (!su) { const u = unitAt(hid); if (u && u.owner === me.id && canOrder) { selU = u.id; lastKey = ''; render(); } return; }
+      if (mode === 'move' && hl.has(hid)) return setOrder(su.id, { type: 'move', to: hid });
+      if (mode === 'supSel' && hl.has(hid)) { supFrom = hid; mode = 'supTo'; lastKey = ''; render(); return; }
+      if (mode === 'supTo' && hl.has(hid)) return setOrder(su.id, { type: 'support', from: supFrom, to: hid });
+      const u = unitAt(hid);
+      if (!mode && u && u.owner === me.id) { selU = u.id; lastKey = ''; render(); }
+    },
+  });
+  const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
+  on('oHold', () => setOrder(su.id, { type: 'hold' }));
+  on('oMove', () => { mode = 'move'; lastKey = ''; render(); });
+  on('oSup', () => { mode = 'supSel'; lastKey = ''; render(); });
+  on('oCancel', () => { mode = null; supFrom = null; lastKey = ''; render(); });
+  document.querySelectorAll('[data-u]').forEach((el) => (el.onclick = () => { if (!canOrder) return; selU = Number(el.dataset.u); mode = null; lastKey = ''; render(); }));
+  const ready = mp && mp.ready;
+  setBottom(`<button id="rdy" class="${ready ? 'ghost' : ''}">${S.phase === 'talk' ? (ready ? '✓ Готов к приказам' : 'Готов к приказам') : (ready ? '✓ Приказы готовы (изменить)' : 'Приказы готовы')}</button>`);
+  $('#rdy').onclick = async () => { clearTimeout(sendT); await act('orders', { orders: my, ready: !ready }); };
+  tick();
+}
+
+// ——— письма и договоры ———
+const answered = new Set();
+function pactsHtml() {
+  const mine = (S.pacts || []).filter((x) => x.a === S.me.id || x.b === S.me.id);
+  if (!mine.length) return '';
+  return `<div class="hint" style="color:var(--text)"><b>Мои договоры:</b><br>${mine.map((x) => { const o = P(x.a === S.me.id ? x.b : x.a); return x.broken ? `💔 с ${esc(o.name)} — нарушен (${esc(P(x.by).name)})` : x.type === 'peace' ? `🤝 мир с ${esc(o.name)} до хода ${x.until}` : `⚔️ с ${esc(o.name)} против ${esc(P(x.target).name)} до хода ${x.until}`; }).join('<br>')}</div>`;
+}
+function supportPairs(botId) {
+  const out = [];
+  const mine = (S.units || []).filter((u) => u.owner === S.me.id), bots = (S.units || []).filter((u) => u.owner === botId);
+  for (const u of mine) for (const h of adj(u.at)) {
+    const occ = unitAt(h);
+    if (occ && (occ.owner === botId || occ.owner === S.me.id)) continue;
+    if (bots.some((b) => b.at !== h && adj(b.at).includes(h))) out.push({ from: u.at, to: h });
+  }
+  return out;
+}
+function updateBotPanel() {
+  const t = P(Number($('#mTo').value)), bp = $('#botPanel');
+  const isBot = !!t.bot;
+  $('#txtWrap').style.display = isBot || !S.settings.letters ? 'none' : '';
+  if (!isBot) { bp.innerHTML = S.settings.letters ? '' : '<p class="muted" style="font-size:.9em">Письма людям выключены в настройках.</p>'; return; }
+  const canNow = ['talk', 'orders'].includes(S.phase);
+  const foes = S.players.filter((p) => p.inGame && !p.out && p.id !== S.me.id && p.id !== t.id);
+  const pairs = supportPairs(t.id);
+  bp.innerHTML = `<div class="hint">Боты понимают готовые предложения. Ответ придёт письмом через пару секунд. Помните: бот может и предать…</div>
+    ${canNow ? `<button id="pPeace" style="width:100%;margin:.3em 0">🤝 Мир на 3 хода</button>
+    ${foes.length ? `<div style="display:flex;gap:6px;margin:.3em 0"><select id="pFoe" style="flex:1">${foes.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select><button id="pWar" class="ghost">⚔️ Вместе против</button></div>` : ''}
+    ${pairs.length ? `<div style="display:flex;gap:6px;margin:.3em 0"><select id="pSup" style="flex:1">${pairs.map((x, i) => `<option value="${i}">${esc(nm(x.from))} → ${esc(nm(x.to))}</option>`).join('')}</select><button id="pSupB" class="ghost">🛡 Поддержи удар</button></div>` : '<div class="hint">Поддержать удар этот бот сейчас не сможет: его отряды далеко от ваших.</div>'}` : '<div class="hint">Предлагать можно во время переговоров и приказов.</div>'}`;
+  const go = (kind, extra) => act('propose', { to: t.id, kind, ...extra }).then((ok) => ok && toast('Предложение отправлено'));
+  const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
+  on('pPeace', () => go('peace'));
+  on('pWar', () => go('war', { target: Number($('#pFoe').value) }));
+  on('pSupB', () => { const x = pairs[Number($('#pSup').value)]; go('support', { from: x.from, at: x.to }); });
+}
+function renderMail() {
+  const box = $('#mailbox');
+  if (S.phase === 'lobby' || !S.me.inGame) { box.innerHTML = ''; lastMailKey = ''; return; }
+  const others = S.players.filter((p) => p.id !== S.me.id && p.inGame);
+  if (!$('#mailForm')) {
+    box.innerHTML = `<div class="card"><b>📨 Тайные письма и договоры</b><div class="hint">Письмо видит только получатель. На экране — лишь «кто кому». Ботам — готовые предложения.</div>
+      <div id="pacts"></div><div id="inbox"></div><div id="mailForm"><select id="mTo"></select><div style="height:6px"></div><div id="botPanel"></div><div id="txtWrap"><textarea id="mText" maxlength="200" placeholder="Например: «Поддержи меня в Бору, а я не трону Ясень»"></textarea><div style="height:6px"></div><button id="mSend" style="width:100%">Отправить тайно</button></div></div></div>`;
+    $('#mSend').onclick = async () => { const t = $('#mText').value.trim(); if (!t) return toast('Напишите текст'); if (await act('letter', { to: Number($('#mTo').value), text: t })) { $('#mText').value = ''; toast('Письмо отправлено'); } };
+    $('#mTo').onchange = updateBotPanel;
+  }
+  const k = JSON.stringify([others.map((p) => [p.id, p.name, p.out]), S.me.inbox, S.settings.letters, S.pacts, S.phase, S.units]);
+  if (k === lastMailKey) return;
+  lastMailKey = k;
+  const s = $('#mTo'), v = s.value; s.innerHTML = others.map((p) => `<option value="${p.id}">${p.bot ? '🤖 ' : ''}${esc(p.name)}</option>`).join(''); if (v && others.some((p) => String(p.id) === v)) s.value = v;
+  $('#pacts').innerHTML = pactsHtml();
+  updateBotPanel();
+  const inbox = (S.me.inbox || []).slice().reverse();
+  $('#inbox').innerHTML = inbox.length ? inbox.slice(0, 12).map((m) => `<div class="msg ${m.mine ? 'mine' : ''}">${m.mine ? `→ <b>${esc(m.toName)}</b>` : `<b>${esc(m.fromName)}</b>`}: ${esc(m.text)}${m.offer && !answered.has(m.offer.id) ? `<div class="acts"><button data-oy="${m.offer.id}">Принять</button><button class="ghost" data-on="${m.offer.id}">Отказаться</button></div>` : ''}</div>`).join('') : '<p class="muted" style="font-size:.9em">Писем пока нет.</p>';
+  $('#inbox').querySelectorAll('[data-oy],[data-on]').forEach((b) => (b.onclick = async () => { const id = Number(b.dataset.oy || b.dataset.on); answered.add(id); await act('answer', { id, yes: !!b.dataset.oy }); lastMailKey = ''; renderMail(); }));
+}
+function tick() {
+  const c = $('#clock'); if (!c || !S) return;
+  if (S.endsAt && !['lobby', 'end'].includes(S.phase)) { const l = left(S.endsAt); c.textContent = '⏱ ' + l; c.classList.toggle('low', l <= 10); } else c.textContent = '';
+}
+setInterval(tick, 250);
+connect();
+</script>
+</body>
+</html>

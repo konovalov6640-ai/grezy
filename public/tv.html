@@ -70,6 +70,7 @@
   .waitfan .back:nth-child(2) { animation-delay: .4s; transform: translateY(-1vh); } .waitfan .back:nth-child(3) { animation-delay: .8s; }
   #offline { position: fixed; inset: 0; background: rgba(10,8,20,.85); display: none; place-items: center; font-size: 1.6em; z-index: 50; }
 </style>
+<script src="/rules-voice.js"></script>
 </head>
 <body>
 <div id="wrap">
@@ -301,7 +302,7 @@ function renderStage() {
 
 const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'p?r=' + S.room, S.room, S.phase !== 'lobby'); };
 function render() {
-  if (!S) return; cornerQR();
+  if (!S) return; if (S) RulesVoice.tv(S, 'grezy'); cornerQR();
   if (S.target !== lastBoardTarget) buildBoard();
   renderTokens();
   renderScores();

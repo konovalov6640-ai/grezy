@@ -48,6 +48,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: .4em; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); font-size: .9em; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%); background: #3a2257; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
 </style>
+<script src="/pause.js"></script>
 </head>
 <body>
 <div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="grow"></span><span id="clock"></span></div>
@@ -103,7 +104,7 @@ function connect() {
     if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('draw_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
     const prev = S; S = d; off = S.now - Date.now();
     if (prev && S.phase === 'play' && (prev.step !== S.step || prev.phase !== 'play')) { vib([60, 40, 60]); draft = ''; }
-    render();
+    render(); PauseUI.phone(S);
   };
   es.onerror = () => {};
 }

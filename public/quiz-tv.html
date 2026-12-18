@@ -106,6 +106,7 @@
   #offline { position: fixed; inset: 0; background: rgba(3,6,25,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #14206b; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
 </style>
+<script src="/rules-voice.js"></script>
 </head>
 <body>
 <div id="app">
@@ -457,7 +458,7 @@ function renderPause() {
   $('#pauseTxt').textContent = last.startsWith('↶') ? last + ' — продолжайте, когда будете готовы' : 'Ведущий остановил игру';
 }
 const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'quiz?r=' + S.room, S.room, S.phase !== 'lobby'); };
-function render() { if (!S) return; cornerQR(); renderStage(); renderScores(); renderPm(); renderPause(); tick(); }
+function render() { if (!S) return; RulesVoice.tv(S, 'quiz'); cornerQR(); renderStage(); renderScores(); renderPm(); renderPause(); tick(); }
 const remain = () => (S.paused ? (S.paused.left == null ? null : Math.ceil(S.paused.left / 1000)) : left(S.endsAt));
 function tick() {
   if (!S) return;

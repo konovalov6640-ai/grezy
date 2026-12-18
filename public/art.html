@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#17120c">
+<title>Вернисаж</title>
+<style>
+  :root { --bg: #17120c; --panel: rgba(255,255,255,.06); --line: rgba(255,255,255,.14); --text: #fbf4e6; --muted: #bfae92; --gold: #e9b949; --red: #e5484d; --ok: #46c38b;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 20% -10%, #4a3418 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.1em; background: var(--gold); color: #2a1d00; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button.red { background: var(--red); color: #fff; }
+  button:disabled { opacity: .4; }
+  input[type=text] { width: 100%; font: inherit; font-size: 1.2em; padding: .85em 1em; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  .muted { color: var(--muted); } .center { text-align: center; }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(23,18,12,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #money { font: 800 1.25em var(--mono); color: var(--gold); } #clock { font: 800 1.05em var(--mono); color: var(--muted); } #clock.low { color: var(--red); }
+  #app { padding: 12px 12px calc(env(safe-area-inset-bottom) + 110px); max-width: 640px; margin: 0 auto; }
+  h2 { margin: .3em 0 .4em; font: 600 1.6em var(--serif); }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 600 2.6em var(--serif); color: var(--gold); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .9em 1em; margin: .7em 0; }
+  .lot { display: flex; gap: 12px; align-items: center; }
+  .lot .imgs { display: flex; gap: 6px; flex: 0 0 auto; }
+  .lot .imgs img { width: 92px; aspect-ratio: 5/8; border-radius: 6px; display: block; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+  .lot .info { flex: 1; min-width: 0; }
+  .type { display: inline-block; font-weight: 800; padding: .2em .6em; border-radius: 8px; background: rgba(233,185,73,.18); color: var(--gold); margin-bottom: .3em; }
+  .bidnow { font: 800 2.2em var(--mono); color: var(--gold); line-height: 1.1; }
+  .hand { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .pc { position: relative; border-radius: 6px; overflow: hidden; border: 3px solid transparent; transition: transform .1s; }
+  .pc img { width: 100%; aspect-ratio: 5/8; display: block; }
+  .pc .tt { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,.7); border-radius: 8px; padding: 1px 5px; font-size: 1em; }
+  .pc.sel { border-color: var(--gold); transform: translateY(-4px); box-shadow: 0 8px 20px rgba(233,185,73,.4); }
+  .pc.dim { opacity: .35; }
+  .stepper { display: flex; align-items: center; gap: 6px; margin: .6em 0; }
+  .stepper button { padding: .7em .2em; flex: 1; background: rgba(255,255,255,.08); color: var(--text); border: 1px solid var(--line); font-weight: 700; }
+  .stepper .val { flex: 1.6; text-align: center; font: 800 2em var(--mono); color: var(--gold); }
+  .quick { display: flex; gap: 6px; } .quick button { flex: 1; padding: .55em .2em; background: rgba(255,255,255,.08); color: var(--text); border: 1px solid var(--line); font-weight: 600; font-size: .95em; }
+  table { width: 100%; border-collapse: collapse; font-size: .95em; } td { padding: .35em .3em; border-bottom: 1px solid var(--line); }
+  .pips i { display: inline-block; width: .7em; height: .7em; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); margin-right: 2px; vertical-align: -.05em; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(23,18,12,.97) 30%); }
+  .bottom button { flex: 1; font-size: 1.1em; }
+  .big { font: 600 1.5em var(--serif); }
+  .hint { font-size: .9em; color: var(--muted); margin: .3em 0; line-height: 1.4; }
+  .lead { color: var(--ok); font-weight: 700; }
+  .rules ol { margin: .4em 0; padding-left: 1.3em; line-height: 1.5; } .rules li { margin: .2em 0; }
+  details summary { cursor: pointer; color: var(--muted); padding: .4em 0; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); background: #3a2a16; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4em; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: .9em; }
+  .sold { text-align: center; font: 700 1.7em var(--serif); color: var(--gold); padding: .3em 0; }
+</style>
+<script src="/pause.js"></script>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="grow"></span><span id="clock"></span><span id="money"></span></div>
+<div id="app"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script src="/rejoin.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('art_room') || '';
+const KEY = () => 'art_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('art_room', urlRoom); history.replaceState(null, '', '/art'); }
+let S = null, es = null, off = 0, lastKey = '', sel = null, val = 1, valKey = '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
+function vib(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/art/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return false; } return true; }
+
+const TYPE = {
+  open: ['🔨', 'Открытый', 'Перебивайте ставки в любой момент. После каждой ставки отсчёт начинается заново.'],
+  round: ['🔄', 'По кругу', 'Каждый по очереди делает одну ставку или пасует. Продавец — последним.'],
+  sealed: ['✉️', 'Втёмную', 'Все тайно пишут ставку. Побеждает самая высокая.'],
+  fixed: ['🏷️', 'Фикс. цена', 'Продавец называет цену, остальные по очереди: купить или отказаться. Никто не взял — покупает сам продавец.'],
+  double: ['✌️', 'Двойной', 'К картине можно добавить вторую того же художника и продать обе сразу.'],
+};
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom('');
+  $('#app').innerHTML = `<div class="hero"><div class="logo">🖼 Вернисаж</div><div class="muted">аукцион картин</div></div><div id="rejoinBox"></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('art_name') || localStorage.getItem('draw_name') || '')}">
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Войти в игру</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/art/api', room, toast, onToken: (t, r) => { room = r; localStorage.setItem('art_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые игроки смогут войти в следующей партии.'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/art/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
+    room = r.room; localStorage.setItem('art_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('art_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/art/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('art_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (prev && myTurn(S) && !myTurn(prev)) vib([60, 40, 60]);
+    render(); PauseUI.phone(S);
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+
+const gal = (i) => (S.gals[i] || { name: '—' });
+const A = (i) => S.artists[i];
+function myTurn(s) {
+  const L = s.lot, gi = s.me && s.me.gi; if (!L || gi == null) return false;
+  if (L.stage === 'choose' || L.stage === 'fixedSet') return L.seller === gi;
+  if (L.stage === 'double') return L.offeree === gi;
+  if (L.stage === 'round' || L.stage === 'fixed') return L.order && L.order[L.idx] === gi;
+  if (L.stage === 'sealed') return !(s.my && s.my.sealed != null);
+  if (L.stage === 'open') return true;
+  return false;
+}
+const pcard = (c, extra = '') => `<div class="pc ${extra}" data-card="${c.id}"><img src="${c.url}" alt="" loading="lazy"><span class="tt">${TYPE[c.t][0]}</span></div>`;
+const pips = (a) => `<span class="pips">${Array.from({ length: S.roundEnd }, (_, i) => `<i style="${i < a.count ? `background:${a.color};border-color:${a.color}` : ''}"></i>`).join('')}</span>`;
+function artistTable() {
+  return `<table>${S.artists.map((a) => `<tr><td><span class="dot" style="background:${a.color}"></span> ${esc(a.name)}</td><td>${pips(a)}</td><td style="text-align:right">${a.rank >= 0 ? `<b style="color:var(--gold)">${['🥇', '🥈', '🥉'][a.rank]} ${a.potential}</b>` : '<span class="muted">0</span>'}</td></tr>`).join('')}</table>
+    <div class="hint">Справа — сколько сейчас принесла бы каждая картина художника, если раунд закончится прямо сейчас.</div>`;
+}
+function stepper(min, max, label) {
+  if (val < min) val = min; if (val > max) val = max;
+  return `<div class="stepper"><button data-d="-10">−10</button><button data-d="-1">−1</button><div class="val" id="val">${val}</div><button data-d="1">+1</button><button data-d="10">+10</button></div>
+    <div class="quick"><button data-q="${min}">мин ${min}</button><button data-q="${Math.min(max, min + 4)}">+5</button><button data-q="${Math.min(max, min + 9)}">+10</button><button data-q="${max}">всё ${max}</button></div>${label ? `<div class="hint">${label}</div>` : ''}`;
+}
+function bindStepper(min, max, onChange) {
+  const upd = () => { $('#val').textContent = val; onChange && onChange(); };
+  document.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => { val = Math.max(min, Math.min(max, val + Number(b.dataset.d))); vib(8); upd(); }));
+  document.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { val = Math.max(min, Math.min(max, Number(b.dataset.q))); vib(8); upd(); }));
+}
+
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  $('#money').textContent = S.my ? '💰 ' + S.my.money : '';
+  const L = S.lot;
+  const key = JSON.stringify([S.phase, S.round, L && [L.stage, L.seller, L.cards.map((c) => c.id), L.best, L.idx, L.offeree, L.price, L.winner, L.sealedDone, L.passed], S.my, S.roundRes && S.roundRes.round, S.final, S.phase === 'lobby' ? [S.players, S.plan, S.planError] : 0, S.artists.map((a) => a.count)]);
+  if (key === lastKey) return tick();
+  lastKey = key;
+  const app = $('#app');
+  setBottom('');
+
+  if (S.phase === 'lobby') {
+    app.innerHTML = `<h2>Вы в игре!</h2><p class="muted">Ждём остальных: от 3 до 12 человек. ${S.plan.mode === 'pairs' ? '<b>Будем играть парами</b> — по двое на галерею, с общим кошельком.' : ''}</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <div class="card rules"><b>Как играть — коротко</b><ol>
+        <li>Вы — галерея. У вас 💰100 и картины на руке.</li>
+        <li>В свой ход выставляете картину на аукцион. Деньги за неё получаете <b>вы</b>.</li>
+        <li>Тип торгов нарисован на карте: 🔨 открытый, 🔄 по кругу, ✉️ втёмную, 🏷️ фикс. цена, ✌️ двойной.</li>
+        <li>Раунд кончается, когда выставлена <b>5-я картина</b> одного художника.</li>
+        <li>Три самых продаваемых художника раунда получают цену <b>30 / 20 / 10</b>. Цены копятся по раундам. Остальные художники в этом раунде стоят 0.</li>
+        <li>Каждая купленная картина приносит её цену. После 4 раундов побеждает самый богатый. Деньги видны только вам!</li></ol></div>
+      ${S.planError && S.players.length >= 3 ? `<p class="muted">⚠️ ${esc(S.planError)}</p>` : ''}
+      <button class="ghost" id="leave">Выйти</button>`;
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    setBottom(`<button id="start" ${S.planError ? 'disabled' : ''}>Начать игру</button>`); $('#start').onclick = () => act('start');
+    return;
+  }
+  if (S.phase === 'play' && S.my) return renderPlay(app);
+  if (S.phase === 'roundEnd' && S.roundRes) {
+    const rr = S.roundRes, mine = rr.incomes.find((x) => x.gi === me.gi);
+    app.innerHTML = `<h2>Итоги раунда ${rr.round}</h2>
+      <div class="card">${rr.ranking.filter((x) => x.place >= 0).map((x) => `<div style="display:flex;align-items:center;gap:.5em;margin:.3em 0"><span style="font-size:1.4em">${['🥇', '🥈', '🥉'][x.place]}</span><span class="dot" style="background:${A(x.a).color}"></span><b>${esc(A(x.a).name)}</b><span class="grow" style="flex:1"></span>+${x.award} → картина стоит <b style="color:var(--gold)">${x.worth}</b></div>`).join('')}
+        <div class="hint">Остальные художники в этом раунде ничего не приносят.</div></div>
+      <div class="card center"><div class="muted">Ваша галерея заработала</div><div class="bidnow">+${mine ? mine.income : 0}</div><div class="muted">теперь у вас 💰 ${S.my ? S.my.money : '?'}</div></div>`;
+    setBottom(`<button id="nx">${rr.last ? '🏁 К итогам игры' : 'Следующий раунд ▶'}</button>`); $('#nx').onclick = () => act('next');
+    return;
+  }
+  if (S.phase === 'end' && S.final) {
+    const pos = S.final.findIndex((x) => x.gi === me.gi);
+    app.innerHTML = `<h2>${pos === 0 ? '🏆 Ваша галерея победила!' : 'Игра окончена'}</h2><div class="card">${S.final.map((x, i) => `<div style="display:flex;gap:.5em;align-items:center;margin:.35em 0;${x.gi === me.gi ? 'font-weight:800' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><span class="dot" style="background:${x.color}"></span>${esc(x.name)}<span style="flex:1"></span><span style="font-family:var(--mono);color:var(--gold)">💰 ${x.money}</span></div>`).join('')}</div>`;
+    if (me.isAdmin) { setBottom('<button id="again">Ещё партия</button>'); $('#again').onclick = () => act('start'); }
+    return;
+  }
+  app.innerHTML = `<h2>Партия идёт</h2><p class="muted">Вы не участвуете в этой партии. Дождитесь следующей.</p>`;
+}
+
+function renderPlay(app) {
+  const L = S.lot, me = S.me, my = S.my, gi = me.gi;
+  const partners = my.partners && my.partners.length ? `<div class="hint">Вы играете вместе с <b>${esc(my.partners.join(', '))}</b> — общие деньги и картины, ходить может любой из вас.</div>` : '';
+  let lotHtml = '', panel = '', bottom = '', handMode = 'view';
+  const T = L && L.type ? TYPE[L.type] : null;
+  const seller = L ? gal(L.seller) : null;
+  const vk = L ? L.stage + L.cards.map((c) => c.id).join() + (L.best ? L.best.amount : '') : '';
+  if (L && L.cards.length) {
+    const t1 = TYPE[L.cards[0].t];
+    lotHtml = `<div class="card lot"><div class="imgs">${L.cards.map((c) => `<img src="${c.url}" alt="">`).join('')}</div><div class="info">
+      <div class="type">${T ? T[0] + ' ' + T[1] : t1[0] + ' ' + t1[1]}</div><div class="muted" style="font-size:.9em">продаёт <b style="color:var(--text)">${esc(seller.name)}</b>${L.seller === gi ? ' (вы)' : ''}</div>
+      <div class="muted" style="font-size:.9em">художник: <b style="color:${A(L.cards[0].a).color}">${esc(A(L.cards[0].a).name)}</b></div>
+      ${L.best ? `<div class="bidnow">${L.best.amount}</div><div class="${L.best.gi === gi ? 'lead' : 'muted'}">${L.best.gi === gi ? 'ваша ставка лидирует' : 'ставка: ' + esc(gal(L.best.gi).name)}</div>` : L.price != null && L.stage !== 'sold' ? `<div class="bidnow">${L.price}</div><div class="muted">цена</div>` : ''}
+      </div></div>`;
+  }
+  if (!L) panel = '<p class="muted">…</p>';
+  else if (L.stage === 'choose') {
+    if (L.seller === gi) {
+      handMode = 'choose';
+      panel = `<div class="big">Ваш ход! Выберите картину</div><div class="hint">Её купят на аукционе, деньги получите вы. Значок в углу — тип торгов. Если выставить 5-ю картину одного художника — раунд сразу закончится, и её никто не купит.</div>`;
+      bottom = `<button id="go" ${sel ? '' : 'disabled'}>Выставить</button>`;
+    } else panel = `<div class="big">Выбирает картину: ${esc(seller.name)}</div><div class="hint">Пока посмотрите на свои картины и цены художников.</div>`;
+  } else if (L.stage === 'double') {
+    if (L.offeree === gi) {
+      handMode = 'double';
+      panel = `<div class="big">✌️ Добавить вторую картину?</div><div class="hint">Если добавите картину того же художника, на аукцион пойдут обе, а деньги получите <b>вы</b>. Тип торгов возьмётся со второй картины.</div>`;
+      bottom = `<button class="ghost" id="nodbl">Не добавлять</button><button id="dbl" ${sel ? '' : 'disabled'}>Добавить</button>`;
+    } else panel = `<div class="big">✌️ Двойной лот</div><div class="hint">Ждём, добавит ли кто-нибудь вторую картину того же художника: ${L.offeree != null ? esc(gal(L.offeree).name) : '…'}</div>`;
+  } else if (L.stage === 'open') {
+    const min = (L.best ? L.best.amount : 0) + 1;
+    if (valKey !== vk) { val = min; valKey = vk; }
+    if (my.money < min) panel = `<div class="hint">${T[2]}</div><p class="muted">Денег на ставку не хватает (у вас ${my.money}).</p>`;
+    else { panel = `<div class="hint">${T[2]}</div>${stepper(min, my.money)}`; bottom = `<button id="bid">Ставлю <span id="bv">${val}</span></button>`; }
+  } else if (L.stage === 'round') {
+    const cur = L.order[L.idx], min = (L.best ? L.best.amount : 0) + 1;
+    if (cur === gi) {
+      if (valKey !== vk) { val = min; valKey = vk; }
+      panel = `<div class="big">Ваша очередь</div><div class="hint">${T[2]}</div>${my.money >= min ? stepper(min, my.money) : `<p class="muted">Денег не хватает — только пас.</p>`}`;
+      bottom = `<button class="ghost" id="pass">Пас</button>${my.money >= min ? `<button id="bid">Ставлю <span id="bv">${val}</span></button>` : ''}`;
+    } else panel = `<div class="hint">${T[2]}</div><p>Очередь: <b>${esc(gal(cur).name)}</b></p><div class="chips">${L.order.map((g, i) => `<span class="chip" style="${i === L.idx ? 'border-color:var(--gold)' : i < L.idx ? 'opacity:.45' : ''}">${esc(gal(g).name)}</span>`).join('')}</div>`;
+  } else if (L.stage === 'sealed') {
+    if (valKey !== vk) { val = my.sealed != null ? my.sealed : 0; valKey = vk; }
+    panel = `<div class="hint">${T[2]} Ничья — в пользу продавца, потом ближайшего к нему по кругу.</div>${my.sealed != null ? `<p class="lead">✓ Ставка отправлена: ${my.sealed}. Можно изменить, пока не все сдали.</p>` : ''}${stepper(0, my.money, '0 — не участвую')}`;
+    bottom = `<button id="seal">${my.sealed != null ? 'Изменить' : 'Отправить тайно'} <span id="bv">${val}</span></button>`;
+  } else if (L.stage === 'fixedSet') {
+    if (L.seller === gi) {
+      if (valKey !== vk) { val = Math.min(my.money, 10); valKey = vk; }
+      panel = `<div class="big">Назначьте цену</div><div class="hint">Остальные по очереди решат, купить ли за эту цену. Если никто не купит — картину покупаете вы сами, деньги уходят в банк.</div>${stepper(1, Math.max(1, my.money))}`;
+      bottom = `<button id="price">Цена <span id="bv">${val}</span></button>`;
+    } else panel = `<div class="big">${esc(seller.name)} назначает цену…</div>`;
+  } else if (L.stage === 'fixed') {
+    const cur = L.order[L.idx];
+    if (cur === gi) {
+      panel = `<div class="big">Купить за ${L.price}?</div><div class="hint">Деньги получит ${esc(seller.name)}.</div>`;
+      bottom = `<button class="ghost" id="pass">Отказаться</button><button id="accept" ${my.money < L.price ? 'disabled' : ''}>Купить за ${L.price}</button>`;
+    } else panel = `<div class="hint">${T[2]}</div><p>Решает: <b>${esc(gal(cur).name)}</b></p>`;
+  } else if (L.stage === 'sold') {
+    if (L.ended) panel = `<div class="sold">Раунд окончен!</div><div class="hint center">Выставлена 5-я картина художника. Сейчас подсчёт.</div>`;
+    else panel = `<div class="sold">${L.free ? 'Без торгов' : 'Продано!'}</div><div class="center">${L.free ? `Картина достаётся <b>${esc(gal(L.winner).name)}</b> бесплатно` : `<b>${esc(gal(L.winner).name)}</b> за <b style="color:var(--gold)">${L.price}</b>`}${L.winner === gi ? ' — это вы!' : ''}</div>`;
+  }
+  const doubleIds = my.doubleOptions || [];
+  app.innerHTML = `${partners}${lotHtml}<div class="card">${panel}</div>
+    <div class="card"><b>Мои картины</b> <span class="muted">(${my.hand.length})</span><div style="height:8px"></div>${my.hand.length ? `<div class="hand">${my.hand.map((c) => pcard(c, (sel === c.id ? 'sel ' : '') + (handMode === 'double' && !doubleIds.includes(c.id) ? 'dim' : ''))).join('')}</div>` : '<span class="muted">пусто</span>'}</div>
+    <div class="card"><b>Цены художников</b> <span class="muted">· раунд ${S.round} из ${S.rounds}</span><div style="height:6px"></div>${artistTable()}</div>
+    <details class="card"><summary>Типы торгов</summary>${Object.values(TYPE).map((t) => `<p style="margin:.4em 0"><b>${t[0]} ${t[1]}</b> — <span class="muted">${t[2]}</span></p>`).join('')}</details>`;
+  setBottom(bottom);
+  // выбор карты
+  if (sel && !my.hand.some((c) => c.id === sel)) sel = null;
+  document.querySelectorAll('[data-card]').forEach((el) => (el.onclick = () => {
+    if (handMode === 'view') return;
+    if (handMode === 'double' && !doubleIds.includes(el.dataset.card)) return toast('Нужна картина того же художника, но не «двойная»');
+    sel = sel === el.dataset.card ? null : el.dataset.card; vib(10); lastKey = ''; render();
+  }));
+  const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
+  const upd = () => { const bv = $('#bv'); if (bv) bv.textContent = val; };
+  if (document.querySelector('[data-d]')) {
+    const st = L.stage, min = st === 'sealed' ? 0 : st === 'fixedSet' ? 1 : (L.best ? L.best.amount : 0) + 1;
+    bindStepper(min, Math.max(min, my.money), upd);
+  }
+  on('go', async () => { if (sel && await act('play', { card: sel })) sel = null; });
+  on('dbl', async () => { if (sel && await act('double', { card: sel })) sel = null; });
+  on('nodbl', () => act('double', { card: null }));
+  on('bid', () => { vib(20); act('bid', { amount: val }); });
+  on('pass', () => act('pass'));
+  on('seal', () => { vib(20); act('sealed', { amount: val }); });
+  on('price', () => act('price', { amount: val }));
+  on('accept', () => act('accept'));
+  tick();
+}
+function tick() {
+  const c = $('#clock'); if (!c || !S) return;
+  const L = S.lot;
+  if (S.phase === 'play' && L && L.endsAt && L.stage !== 'sold') { const l = left(L.endsAt); c.textContent = '⏱ ' + l; c.classList.toggle('low', l <= 3); } else c.textContent = '';
+}
+setInterval(tick, 250);
+connect();
+</script>
+</body>
+</html>

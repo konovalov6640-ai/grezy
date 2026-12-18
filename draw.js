@@ -74,7 +74,7 @@ const itemView = (R, it) => (it ? { kind: it.kind, by: it.by, byName: it.byName,
 // ——— состояние ———
 function baseState(R) {
   const s = {
-    game: 'draw', room: R.code, phase: R.phase, now: Date.now(), endsAt: R.endsAt, settings: R.settings,
+    game: 'draw', room: R.code, phase: R.phase, now: Date.now(), endsAt: R.endsAt, paused: !!R.paused, settings: R.settings,
     step: R.step, steps: R.steps, kind: R.phase === 'play' ? kindOf(R.step) : null,
     players: R.players.map((p) => ({ id: p.id, name: p.name, color: p.color, online: p.streams.size > 0, done: R.phase === 'play' ? !!R.subs[p.id] || !R.order.includes(p.id) : undefined, inGame: R.order.includes(p.id) })),
     chainsCount: R.chains.length,
@@ -120,7 +120,7 @@ setInterval(() => {
   }
 }, 15000);
 
-function later(R, ms, fn) { clearTimeout(R.timer); R.timer = setTimeout(() => { try { fn(); broadcast(R); } catch (e) { console.error(e); } }, ms); }
+function later(R, ms, fn) { clearTimeout(R.timer); ms = Math.max(0, ms); if (R.paused) { R.paused.fn = fn; R.paused.left = ms; return; } R.pend = { fn, due: Date.now() + ms }; R.timer = setTimeout(() => { R.pend = null; try { fn(); broadcast(R); } catch (e) { console.error(e); } }, ms); }
 
 // ——— ход игры ———
 function startGame(R) {
@@ -233,11 +233,28 @@ function removePlayer(R, p) {
   if (R.phase === 'play' && R.order.includes(p.id)) { fillSkip(R, p.id); if (allDone(R)) nextStep(R); }
 }
 
+// ——— пауза ———
+function togglePause(R) {
+  if (R.paused) {
+    const pz = R.paused, dt = Date.now() - pz.at;
+    R.paused = null;
+    if (R.endsAt) R.endsAt += dt;
+    if (R.lot && R.lot.endsAt) R.lot.endsAt += dt;
+    if (pz.fn) later(R, Math.max(2500, pz.left), pz.fn);
+    return;
+  }
+  if (['lobby', 'end'].includes(R.phase)) throw new Error('Сейчас нечего ставить на паузу');
+  R.paused = { at: Date.now(), left: R.pend ? Math.max(0, R.pend.due - Date.now()) : 0, fn: R.pend ? R.pend.fn : null };
+  clearTimeout(R.timer);
+}
 function act(R, body) {
   const isTv = body.tv === true;
   const p = body.token ? R.players.find((x) => x.token === body.token) : null;
   if (!isTv && !p) throw new Error('Вы не в игре — переподключитесь');
   const admin = isTv || (p && R.players[0] === p);
+  if (body.type === 'pause') { if (!isTv) throw new Error('Пауза — с главного экрана'); togglePause(R); broadcast(R); return; }
+  if (R.paused && !['letter', 'kick', 'lobby', 'settings', 'react', 'leave', 'reaction'].includes(body.type)) throw new Error('Игра на паузе — подождите');
+  if (body.type === 'lobby' && R.paused) R.paused = null;
   const now = Date.now();
   switch (body.type) {
     case 'react': {

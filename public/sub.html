@@ -148,6 +148,7 @@
   @keyframes spin { to { transform: rotate(360deg) } }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%); background: #0d2b3a; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
 </style>
+<script src="/pause.js"></script>
 </head>
 <body>
 <div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="grow"></span><span id="clock"></span><span class="grow"></span><button class="ghost" id="roleBtn">👁 роль</button></div>
@@ -223,7 +224,7 @@ function connect() {
     }
     const prev = S; S = d; off = S.now - Date.now();
     onChange(prev);
-    render();
+    render(); PauseUI.phone(S);
   };
   es.onerror = () => { $('#clock').textContent = 'нет связи'; };
 }

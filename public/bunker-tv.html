@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Последний бункер — главный экран</title>
+<script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
+<style>
+  :root { --bg: #101310; --panel: rgba(255,255,255,.05); --line: rgba(255,255,255,.13); --text: #eef2e6; --muted: #a3ad97; --acc: #f2c14e; --red: #e5484d; --ok: #5ec27a; --cons: #ff5a5f; --surv: #57c7ff;
+    --head: "Arial Narrow", "Roboto Condensed", system-ui, sans-serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: repeating-linear-gradient(45deg, rgba(255,255,255,.012) 0 18px, transparent 18px 36px), radial-gradient(1200px 700px at 50% -20%, #2c3a22 0%, transparent 60%), var(--bg); color: var(--text); font-family: var(--sans); font-size: clamp(12px, 1vw, 24px); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: .65em 1.1em; background: var(--acc); color: #261c00; font-weight: 800; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.red { background: var(--red); color: #fff; }
+  button:disabled { opacity: .4; }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: .85em; height: .85em; border-radius: 50%; vertical-align: -.08em; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 1.2vh 1.4vw; gap: 1vh; }
+  header { display: flex; align-items: center; gap: 1em; }
+  header button { padding: .4em .8em; font-size: .85em; }
+  .logo { font: 800 1.6em var(--head); color: var(--acc); text-transform: uppercase; letter-spacing: .03em; }
+  .grow { flex: 1; } .tag { color: var(--muted); font-family: var(--mono); }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  .play { display: grid; grid-template-columns: 22% 1fr 30%; gap: 1.2vw; height: 100%; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 1vh 1vw; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .panel h3 { margin: .2em 0 .5em; font: 800 1.1em var(--head); color: var(--acc); text-transform: uppercase; letter-spacing: .04em; }
+  .track { margin: .45em 0; } .track .row { display: flex; justify-content: space-between; font-weight: 700; }
+  .bar { height: 1.05em; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: .25em; }
+  .bar i { display: block; height: 100%; border-radius: 6px; transition: width .6s; }
+  .slots { display: flex; gap: .3em; margin: .3em 0 .1em; }
+  .slots i { flex: 1; height: 2em; border-radius: 6px; border: 2px solid rgba(255,255,255,.18); display: grid; place-items: center; font-style: normal; font-size: .9em; }
+  .slots.g i.on { background: var(--ok); border-color: var(--ok); }
+  .slots.b i.on { background: var(--red); border-color: var(--red); }
+  .chaos i { display: inline-block; width: .9em; height: .9em; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); margin-right: .25em; vertical-align: -.1em; }
+  .chaos i.on { background: var(--acc); border-color: var(--acc); }
+  .rounds { display: flex; gap: .25em; } .rounds i { flex: 1; height: .55em; border-radius: 3px; background: rgba(255,255,255,.12); } .rounds i.on { background: var(--acc); } .rounds i.cur { background: var(--surv); }
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.6vh; min-height: 0; padding: 0 1vw; }
+  .ph { font: 800 1.1em var(--head); color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
+  .big { font: 800 2.6em var(--head); line-height: 1.05; text-transform: uppercase; }
+  .sub { font-size: 1.3em; color: var(--muted); max-width: 36em; }
+  .count { font: 800 2.4em var(--mono); } .count.low { color: var(--red); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .4 } }
+  .crisis { border: 3px solid var(--acc); border-radius: 18px; padding: 1.2em 2em; background: rgba(242,193,78,.08); animation: pop .5s both; }
+  .crisis .nm { font: 800 2.3em var(--head); text-transform: uppercase; }
+  .crisis .need { font: 800 1.9em var(--mono); color: var(--acc); margin-top: .3em; }
+  .cards { display: flex; flex-wrap: wrap; gap: .7em; justify-content: center; max-width: 95%; }
+  .rcard { border-radius: 12px; padding: .6em .9em; min-width: 7em; background: rgba(255,255,255,.08); border: 2px solid var(--line); animation: flip .5s both; }
+  .rcard.plus { border-color: var(--ok); } .rcard.minus { border-color: var(--red); background: rgba(229,72,77,.12); }
+  .rcard .ic { font-size: 1.8em; } .rcard .sc { font: 800 1.3em var(--mono); }
+  @keyframes flip { from { transform: rotateY(90deg); opacity: 0 } to { transform: none; opacity: 1 } }
+  @keyframes pop { from { transform: scale(.8); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+  .verdict { font: 800 2.4em var(--head); text-transform: uppercase; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; max-width: 95%; }
+  .chip { display: inline-flex; align-items: center; gap: .4em; padding: .35em .85em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  .chip.done { border-color: var(--ok); background: rgba(94,194,122,.12); }
+  .chip.yes { border-color: var(--ok); background: rgba(94,194,122,.2); } .chip.no { border-color: var(--red); background: rgba(229,72,77,.2); }
+  .duo { display: flex; gap: 3vw; align-items: center; justify-content: center; font-size: 1.6em; }
+  .duo .role { font-size: .6em; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; display: block; }
+  .dec { border-radius: 18px; padding: 1.2em 2.4em; font: 800 2.2em var(--head); text-transform: uppercase; animation: pop .5s both; }
+  .dec.good { background: rgba(94,194,122,.18); border: 4px solid var(--ok); } .dec.bad { background: rgba(229,72,77,.18); border: 4px solid var(--red); }
+  .pl { padding: .45em .55em; border-radius: 10px; border: 1px solid var(--line); margin-bottom: .35em; background: rgba(255,255,255,.03); }
+  .pl .top { display: flex; align-items: center; gap: .45em; font-weight: 700; }
+  .pl .badge { font-size: .75em; padding: .05em .45em; border-radius: 6px; background: var(--acc); color: #261c00; }
+  .pl .ln { font-size: .78em; color: var(--muted); line-height: 1.35; margin-top: .15em; }
+  .pl .ln b { color: var(--text); font-weight: 600; }
+  .pl.off { opacity: .5; }
+  .plgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .5em; overflow: auto; }
+  .waste { margin-top: .4em; padding-top: .5em; border-top: 1px dashed var(--line); }
+  .feed { font-size: .85em; color: var(--muted); display: flex; flex-direction: column; gap: .2em; margin-top: auto; padding-top: .5em; border-top: 1px solid var(--line); }
+  .feed .new { color: var(--text); animation: pop .4s both; }
+  .exp { border: 3px solid var(--red); border-radius: 18px; padding: 1em 2em; background: rgba(229,72,77,.08); text-align: left; }
+  .exp .ln { font-size: 1.1em; margin: .2em 0; } .exp .ln span { color: var(--muted); }
+  /* лобби */
+  .lobby { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 1.6vh 3vw; height: 100%; }
+  .qrbox { text-align: center; }
+  .qr { background: #fff; padding: .8vw; border-radius: 14px; width: min(26vh, 17vw); margin: 0 auto; }
+  .qr svg { width: 100%; height: auto; display: block; }
+  .url { font: 700 1.1em var(--mono); color: var(--acc); margin-top: .5em; word-break: break-all; }
+  .room b { font: 900 1.8em var(--mono); color: var(--text); letter-spacing: .2em; margin-left: .3em; }
+  .title { font: 800 3.2em var(--head); color: var(--acc); line-height: 1; text-transform: uppercase; }
+  .settings { display: grid; grid-template-columns: auto auto; gap: .5em 1em; align-items: center; justify-content: start; margin: .8em 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--text); border-radius: 0; padding: .4em .85em; font-weight: 600; }
+  .seg button.on { background: var(--acc); color: #261c00; }
+  .rules { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8vw; align-content: start; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .8em 1em; }
+  .step .n { font: 800 1.15em var(--head); color: var(--acc); text-transform: uppercase; margin-bottom: .3em; }
+  .step span { color: var(--muted); font-size: .92em; line-height: 1.4; display: block; }
+  .wins { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: .8vw; }
+  .win { border-radius: 14px; padding: .7em 1em; font-size: .95em; line-height: 1.45; }
+  .win.s { border: 2px solid var(--surv); background: rgba(87,199,255,.07); } .win.c { border: 2px solid var(--cons); background: rgba(255,90,95,.07); }
+  .win b.t { font: 800 1.2em var(--head); text-transform: uppercase; display: block; margin-bottom: .2em; }
+  .res { display: flex; flex-direction: column; align-items: center; gap: 2vh; height: 100%; justify-content: center; }
+  .reveal { display: grid; grid-template-columns: repeat(auto-fit, minmax(17em, 1fr)); gap: .7vw; width: 94%; }
+  .reveal .pl { animation: pop .5s both; }
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(5,8,5,.9); display: none; align-items: center; justify-content: center; }
+  .modal.on { display: flex; }
+  .modal .box { background: #1d241a; border: 1px solid var(--line); border-radius: 20px; padding: 1.3em 1.6em; min-width: 40vw; max-width: 86vw; max-height: 84vh; overflow: auto; }
+  .prow { display: flex; align-items: center; gap: .7em; padding: .45em 0; border-bottom: 1px solid var(--line); }
+  #offline { position: fixed; inset: 0; background: rgba(5,8,5,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2a3324; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
+</style>
+<script src="/pause.js"></script>
+<script src="/rules-voice.js"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">☢ Последний бункер</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="moreBtn">+30 сек</button>
+    <button class="ghost" id="skipBtn">Дальше ⏭</button>
+    <button class="ghost" id="rulesBtn">❔ Правила</button>
+    <button class="ghost" id="plBtn">👥 Игроки</button>
+    <button class="ghost" id="stopBtn">⏹ Завершить</button>
+    <button class="ghost" id="sndBtn">🔊</button>
+    <button class="ghost" id="fsBtn">⛶</button>
+  </header>
+  <section id="stage"></section>
+</div>
+<div class="modal" id="pmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">👥 Игроки</b><span class="grow"></span><button class="ghost" id="pmClose">✕</button></div><p class="muted">Если кто-то ушёл совсем — уберите его, чтобы игра его не ждала.</p><div id="pmList"></div></div></div>
+<div class="modal" id="rmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">❔ Правила</b><span class="grow"></span><button class="ghost" id="rmClose">✕</button></div><div id="rmBody" style="margin-top:.8em"></div></div></div>
+<div id="offline">Нет связи с сервером… переподключаюсь</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, off = 0, es = null, lastKey = '', sound = true;
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('bunker_tv_room') || '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  unlockAudio();
+  const r = await fetch('/bunker/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+  return !r.error;
+}
+const RES = { food: ['🥫', 'Еда', '#f2a65a'], energy: ['⚡', 'Энергия', '#f2e05a'], morale: ['🎸', 'Мораль', '#b388ff'], junk: ['🧦', 'Хлам'], rot: ['☠️', 'Порча'] };
+const POWER = { check: ['🔍', 'Проверка', 'председатель тайно узнаёт сторону одного игрока'], next: ['👑', 'Преемник', 'председатель назначает следующего председателя'], jail: ['⛓', 'Карцер', 'председатель отправляет одного игрока в Пустошь'] };
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#stopBtn').onclick = () => { if (confirm('Завершить партию и вернуться в лобби?')) act('lobby'); };
+$('#skipBtn').onclick = () => act('skip');
+$('#moreBtn').onclick = () => act('more');
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; };
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+$('#pmClose').onclick = () => $('#pmodal').classList.remove('on');
+$('#rulesBtn').onclick = () => { $('#rmBody').innerHTML = `<div class="rules" style="grid-template-columns:1fr 1fr">${rulesHtml()}</div>`; $('#rmodal').classList.add('on'); };
+$('#rmClose').onclick = () => $('#rmodal').classList.remove('on');
+
+let AC = null;
+function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+document.addEventListener('click', unlockAudio);
+function beep(f, d, type = 'sine', v = .14, delay = 0) { if (!sound || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
+function alarm() { beep(440, .25, 'sawtooth', .07); beep(330, .25, 'sawtooth', .07, .3); }
+let ruVoice = null;
+function pickVoice() { try { ruVoice = speechSynthesis.getVoices().find((x) => /^ru/i.test(x.lang)) || null; } catch (e) {} }
+try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+function say(t) { if (!sound || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = 1.03; speechSynthesis.speak(u); } catch (e) {} }
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/bunker/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    const prev = S; S = d; off = S.now - Date.now();
+    if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('bunker_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/bunker/tv?room=' + roomCode); }
+    sounds(prev, S); render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#888', lines: [] };
+const pn = (id) => `<span class="dot" style="background:${P(id).color}"></span> <b>${esc(P(id).name)}</b>`;
+function sounds(a, b) {
+  if (!a || a.phase === b.phase) {
+    if (a && b.feed.length && (!a.feed.length || a.feed[a.feed.length - 1].t !== b.feed[b.feed.length - 1].t)) beep(880, .07, 'sine', .06);
+    return;
+  }
+  const C = b.council;
+  if (b.phase === 'roles') say('Двери бункера закрылись. Посмотрите свою роль на телефоне.');
+  if (b.phase === 'talk') { const ln = b.players[0] && b.players[0].lines[b.players[0].lines.length - 1]; say(`Раунд ${b.round}. ${ln ? 'Открываем: ' + ln.label.toLowerCase() + '.' : ''}`); }
+  if (b.phase === 'crisis') { alarm(); say(`Кризис! ${b.crisis.name}.`); }
+  if (b.phase === 'crisisResult') { const r = b.crisis.result; say(r.outcome === 'fail' ? 'Провал!' : r.outcome === 'great' ? 'Блестяще!' : 'Справились.'); }
+  if (b.phase === 'nominate') say(`Председатель — ${P(C.pres).name}.`);
+  if (b.phase === 'vote') say(`${P(C.pres).name} предлагает завхоза: ${P(C.zav).name}. Голосуем.`);
+  if (b.phase === 'voteResult') say(C.pass ? 'Совет одобрен.' : 'Совет отклонён.');
+  if (b.phase === 'decree') { beep(b.decree.good ? 660 : 220, .4, b.decree.good ? 'sine' : 'sawtooth', .1); say(`Принято решение: ${b.decree.name}.`); }
+  if (b.phase === 'power') say(`${POWER[b.power.type][1]}! ${P(b.power.pres).name} выбирает.`);
+  if (b.phase === 'exTalk') say('Время решать, кто отправится в Пустошь.');
+  if (b.phase === 'exResult') { const r = b.ex.result; say(r.expelled ? `${P(r.expelled).name} отправляется в Пустошь.` : r.saved ? 'Охранник спас игрока!' : 'Голоса разделились.'); }
+  if (b.phase === 'end' && b.winner) say(b.winner.side === 'cons' ? 'Победили заговорщики!' : 'Победили выжившие!');
+}
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="prow"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span class="muted">${p.loc === 'waste' ? 'Пустошь · ' : ''}${p.online ? 'в сети' : '<span style="color:var(--red)">нет связи</span>'}</span><span class="grow"></span><button class="red" data-rm="${p.id}">Убрать</button></div>`).join('') || '<p class="muted">Никого нет</p>';
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = S.players.find((x) => x.id === Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name} из игры?`)) act('kick', { id: pl.id }); }));
+}
+function rulesHtml() {
+  return `<div class="step"><div class="n">1 · Стороны и досье</div><span>Тайно: большинство — <b style="color:var(--surv)">выжившие</b>, несколько — <b style="color:var(--cons)">заговорщики</b> (они знают друг друга). У каждого досье: профессия с разовой способностью, здоровье, багаж… Каждый раунд всем открывается одна строка.</span></div>
+    <div class="step"><div class="n">2 · Кризис</div><span>Бункеру нужен ресурс, например «7 ⚡». Все тайно кладут в котёл до 2 карт. Подходящая карта прибавляет своё число, любая другая отнимает 1, ☠️ Порча — 2. Не хватило — шкала падает на 2. С 3-го раунда бункер ещё и тратит 1 ресурс за раунд.</span></div>
+    <div class="step"><div class="n">3 · Совет</div><span>Председатель назначает завхоза, бункер голосует. Если одобрили, председатель тайно сбрасывает 1 решение из 3, завхоз принимает 1 из 2. Вредные решения дают председателю силы: 🔍 проверка, 👑 преемник, ⛓ карцер.</span></div>
+    <div class="step"><div class="n">4 · Изгнание и Пустошь</div><span>Каждый второй раунд бункер голосует, кого изгнать. Сторона изгнанного остаётся тайной! Из Пустоши можно подкидывать в кризис одну карту — помощь или беду — и писать тайные письма.</span></div>`;
+}
+const winsHtml = () => `<div class="win s"><b class="t" style="color:var(--surv)">Выжившие побеждают, если</b>✅ принято 5 полезных решений · или продержались 8 раундов до спасателей · или все заговорщики в Пустоши</div>
+  <div class="win c"><b class="t" style="color:var(--cons)">Заговорщики побеждают, если</b>❌ принято 6 вредных решений · или любая шкала упала до нуля · или в бункере их не меньше, чем выживших</div>`;
+
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'bunker?r=' + S.room, S.room, S.phase !== 'lobby'); };
+function render() {
+  if (!S) return; RulesVoice.tv(S, 'bunker'); PauseUI.tv(S, act); cornerQR();
+  $('#hdr').textContent = S.round ? `раунд ${S.round} из ${S.maxRounds}` : '';
+  $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  const playing = !['lobby', 'end'].includes(S.phase);
+  for (const id of ['stopBtn', 'plBtn', 'rulesBtn', 'skipBtn']) $('#' + id).style.display = playing ? '' : 'none';
+  $('#moreBtn').style.display = ['talk', 'exTalk'].includes(S.phase) ? '' : 'none';
+  renderPm();
+  const key = JSON.stringify([S.phase, S.round, S.tracks, S.good, S.bad, S.chaos, S.players, S.crisis && [S.crisis.name, !!S.crisis.result], S.council, S.decree, S.power, S.ex, S.winner, S.settings, S.feed.length && S.feed[S.feed.length - 1].t, S.log.length && S.log[S.log.length - 1].t, S.info && S.info.urls, S.room]);
+  if (key === lastKey) return tick();
+  lastKey = key;
+  const el = $('#stage'), st = S.settings;
+
+  if (S.phase === 'lobby') {
+    const base = (S.info && S.info.urls[0]) || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + 'bunker?r=' + S.room;
+    const seg = (k, vals, labels) => `<span class="seg">${vals.map((v, i) => `<button class="${st[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${labels[i]}</button>`).join('')}</span>`;
+    const n = S.players.length;
+    el.innerHTML = `<div class="lobby">
+      <div class="qrbox"><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room muted">код <b>${esc(S.room)}</b></div></div>
+      <div>
+        <div class="title">Последний бункер</div>
+        <div class="muted" style="font-size:1.15em;margin:.3em 0 .7em">Выжившие против тайных заговорщиков. Спорьте, голосуйте, изгоняйте. От 5 до 12 игроков, 30–50 минут.</div>
+        <div class="chips" style="justify-content:flex-start">${S.players.map((p) => `<span class="chip" style="${p.online ? '' : 'opacity:.45'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <span style="opacity:.5;cursor:pointer" data-kick="${p.id}">✕</span></span>`).join('') || '<span class="muted">Ждём игроков…</span>'}</div>
+        <div class="settings">
+          <span>Скорость</span>${seg('speed', ['fast', 'normal', 'slow'], ['быстро', 'обычно', 'спокойно'])}
+          <span>Тайные письма</span>${seg('letters', [true, false], ['включены', 'выключены'])}
+        </div>
+        <div style="display:flex;align-items:center;gap:1em"><button id="startBtn" ${n < 5 ? 'disabled' : ''}>Начать игру${n < 5 ? ` (ещё ${5 - n})` : ''}</button><span class="muted">${n >= 5 ? `Заговорщиков будет: ${S.consCount}` : ''}</span></div>
+      </div>
+      <div class="rules">${rulesHtml()}<div class="wins">${winsHtml()}</div></div>
+      </div>`;
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = url; }
+    el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { let v = b.dataset.val; v = v === 'true' ? true : v === 'false' ? false : v; act('settings', { value: { [b.dataset.set]: v } }); }));
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
+    $('#startBtn').onclick = () => act('start');
+    return;
+  }
+
+  if (S.phase === 'end') {
+    const w = S.winner || {};
+    el.innerHTML = `<div class="res"><div class="big" style="font-size:3.4em;color:var(--${w.side})">${w.side === 'cons' ? '☠️ Победили заговорщики' : '🛡 Победили выжившие'}</div><div class="sub" style="color:var(--text)">${esc(w.reason || '')}</div>
+      <div class="reveal">${S.players.slice().sort((a, b) => (a.side === 'cons' ? -1 : 1) - (b.side === 'cons' ? -1 : 1)).map((p, i) => `<div class="pl" style="animation-delay:${i * .15}s;border-color:var(--${p.side})"><div class="top"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}<span class="grow"></span><b style="color:var(--${p.side})">${p.side === 'cons' ? 'заговорщик' : 'выживший'}</b></div><div class="ln">${p.lines.map((l) => `${l.label}: <b>${esc(l.text)}</b>`).join(' · ')}</div></div>`).join('')}</div>
+      <div style="display:flex;gap:1em"><button id="again">Ещё партия</button><button class="ghost" id="toLobby">В лобби</button></div></div>`;
+    $('#again').onclick = () => act('start');
+    $('#toLobby').onclick = () => act('lobby');
+    return;
+  }
+
+  const T = S.tracks;
+  const left = `<div class="panel"><h3>Бункер</h3>
+    ${['food', 'energy', 'morale'].map((k) => `<div class="track"><div class="row"><span>${RES[k][0]} ${RES[k][1]}</span><span style="font-family:var(--mono);color:${T[k] <= 2 ? 'var(--red)' : 'var(--text)'}">${T[k]}/10</span></div><div class="bar"><i style="width:${T[k] * 10}%;background:${T[k] <= 2 ? 'var(--red)' : RES[k][2]}"></i></div></div>`).join('')}
+    <h3 style="margin-top:.8em">Решения совета</h3>
+    <div class="muted" style="font-size:.85em">✅ полезные — нужно ${S.goodWin}</div><div class="slots g">${Array.from({ length: S.goodWin }, (_, i) => `<i class="${i < S.good ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="muted" style="font-size:.85em;margin-top:.4em">❌ вредные — ${S.badWin} и бункер пал</div><div class="slots b">${Array.from({ length: S.badWin }, (_, i) => `<i class="${i < S.bad ? 'on' : ''}">${S.powers[i + 1] ? POWER[S.powers[i + 1]][0] : ''}</i>`).join('')}</div>
+    <div style="margin-top:.6em" class="chaos">Срывы совета: ${[0, 1, 2].map((i) => `<i class="${i < S.chaos ? 'on' : ''}"></i>`).join('')}</div>
+    <h3 style="margin-top:.8em">До спасателей</h3><div class="rounds">${Array.from({ length: S.maxRounds }, (_, i) => `<i class="${i + 1 < S.round ? 'on' : i + 1 === S.round ? 'cur' : ''}"></i>`).join('')}</div>
+    <div class="feed">${S.log.slice(-4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'new' : ''}">${esc(l.text)}</div>`).join('')}</div></div>`;
+  const C = S.council;
+  const bunkerP = S.players.filter((p) => p.loc === 'bunker'), wasteP = S.players.filter((p) => p.loc === 'waste');
+  const plCard = (p) => `<div class="pl ${p.online ? '' : 'off'}"><div class="top"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${C && C.pres === p.id ? '<span class="badge">предс.</span>' : ''}${C && C.zav === p.id ? '<span class="badge">завхоз</span>' : ''}<span class="grow"></span>${(['talk', 'exTalk'].includes(S.phase) && p.ready) || p.crisisDone || p.voted ? '✓' : ''}</div><div class="ln">${p.lines.map((l) => `<b>${esc(l.text)}</b>`).join(' · ') || '<i>досье закрыто</i>'}${p.used ? ' · <span style="color:var(--acc)">способность ✓</span>' : ''}</div></div>`;
+  const right = `<div class="panel"><h3>В бункере · ${bunkerP.length}</h3><div class="plgrid">${bunkerP.map(plCard).join('')}</div>
+    ${wasteP.length ? `<div class="waste"><h3>🏜 Пустошь · ${wasteP.length}</h3><div class="plgrid">${wasteP.map((p) => `<div class="pl" style="opacity:.8"><div class="top"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</div></div>`).join('')}</div></div>` : ''}
+    ${S.settings.letters ? `<div class="feed">${S.feed.slice(-4).map((f, i, a) => `<div class="${i === a.length - 1 ? 'new' : ''}">${f.kind === 'letter' ? '📨' : '🎁'} ${esc(P(f.from).name)} → ${esc(P(f.to).name)}</div>`).join('') || '<div>📨 тайных писем пока нет</div>'}</div>` : ''}</div>`;
+  el.innerHTML = `<div class="play">${left}<div class="center" id="mid">${midHtml()}</div>${right}</div>`;
+  tick();
+}
+
+function midHtml() {
+  const C = S.council, ph = S.phase;
+  const cnt = '<div class="count" id="cnt"></div>';
+  const bunkerP = S.players.filter((p) => p.loc === 'bunker');
+  switch (ph) {
+    case 'roles': return `<div class="ph">Начало</div><div class="big">Роли розданы</div><div class="sub">Посмотрите свою роль на телефоне — тайно. Заговорщиков среди вас: <b style="color:var(--cons)">${S.consCount}</b>.</div>${cnt}`;
+    case 'talk': {
+      const ln = bunkerP[0] && bunkerP[0].lines[bunkerP[0].lines.length - 1];
+      const ready = bunkerP.filter((p) => p.ready).length;
+      return `<div class="ph">Раунд ${S.round} · обсуждение</div><div class="big">${ln ? 'Открываем: ' + esc(ln.label) : 'Обсуждение'}</div>
+        ${ln ? `<div class="chips">${bunkerP.map((p) => { const l = p.lines.find((x) => x.label === ln.label); return `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}: <b>${esc(l ? l.text : '—')}</b></span>`; }).join('')}</div>` : ''}
+        ${S.upkeep ? `<div class="muted">📉 Расход за раунд: ${RES[S.upkeep][0]} ${RES[S.upkeep][1]} −1</div>` : ''}<div class="sub">Чем вы полезны бункеру? Кто здесь врёт? Можно применить способность или написать тайное письмо.</div>${cnt}<div class="muted">готовы: ${ready} из ${bunkerP.length}</div>`;
+    }
+    case 'crisis': {
+      const cr = S.crisis, all = S.players.filter((p) => p.loc !== 'gone'), done = all.filter((p) => p.crisisDone).length;
+      return `<div class="ph">Кризис</div><div class="crisis"><div style="font-size:3em">${RES[cr.k][0]}</div><div class="nm">${esc(cr.name)}</div><div class="muted" style="font-size:1.2em">${esc(cr.text)}</div><div class="need">Нужно: ${cr.need} ${RES[cr.k][0]}</div></div>
+        <div class="sub">Тайно кладите карты в котёл. ${RES[cr.k][0]} — плюс, любая другая — минус 1, ☠️ — минус 2.</div>${cnt}<div class="muted">карты сдали: ${done} из ${all.length}</div>`;
+    }
+    case 'crisisResult': {
+      const cr = S.crisis, r = cr.result;
+      return `<div class="ph">Кризис «${esc(cr.name)}»</div><div class="cards">${r.cards.map((c, i) => `<div class="rcard ${c.score > 0 ? 'plus' : 'minus'}" style="animation-delay:${i * .25}s"><div class="ic">${RES[c.k][0]}</div><div>${esc(c.name)}</div><div class="sc">${c.score > 0 ? '+' : ''}${c.score}</div></div>`).join('') || '<div class="muted">Никто ничего не положил…</div>'}</div>
+        ${r.removed ? `<div class="muted">🔧 Механик выбросил из котла: ${RES[r.removed.k][0]} ${esc(r.removed.name)}</div>` : ''}${r.fromWaste ? `<div class="muted">🏜 Карт из Пустоши: ${r.fromWaste}</div>` : ''}
+        <div class="verdict" style="color:${r.outcome === 'fail' ? 'var(--red)' : 'var(--ok)'}">${r.total} из ${cr.need} — ${r.outcome === 'fail' ? 'провал! ' + RES[cr.k][1] + ' −2' : r.outcome === 'great' ? 'блестяще! ' + RES[cr.k][1] + ' +1' : 'справились'}</div>`;
+    }
+    case 'nominate': return `<div class="ph">Совет</div><div class="big">Председатель — <span style="color:${P(C.pres).color}">${esc(P(C.pres).name)}</span></div><div class="sub">Выбирает завхоза на телефоне. Нельзя назначить прошлого завхоза${bunkerP.length > 5 ? ' и прошлого председателя' : ''}.</div>${cnt}`;
+    case 'vote': {
+      const done = bunkerP.filter((p) => p.voted).length;
+      return `<div class="ph">Совет · голосование</div><div class="duo"><div><span class="role">председатель</span>${pn(C.pres)}</div><div style="font-size:1.4em">+</div><div><span class="role">завхоз</span>${pn(C.zav)}</div></div><div class="sub">Доверяете этой паре? Голосуйте на телефонах. Три отказа подряд — примется случайное решение.</div>${cnt}<div class="muted">проголосовали: ${done} из ${bunkerP.length}</div>`;
+    }
+    case 'voteResult': return `<div class="ph">Совет</div><div class="big" style="color:${C.pass ? 'var(--ok)' : 'var(--red)'}">${C.pass ? 'Одобрено' : 'Отклонено'} ${C.yes}:${C.no}</div><div class="chips">${bunkerP.map((p) => `<span class="chip ${C.votes && C.votes[p.id] === true ? 'yes' : C.votes && C.votes[p.id] === false ? 'no' : ''}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} ${C.votes && C.votes[p.id] === true ? 'да' : C.votes && C.votes[p.id] === false ? 'нет' : '—'}</span>`).join('')}</div>${!C.pass ? `<div class="sub">Срывов подряд: ${S.chaos} из 3</div>` : ''}`;
+    case 'pres': return `<div class="ph">Совет</div><div class="duo"><div><span class="role">председатель</span>${pn(C.pres)}</div><div style="font-size:1.4em">→</div><div><span class="role">завхоз</span>${pn(C.zav)}</div></div><div class="big" style="font-size:2em">Председатель тайно сбрасывает 1 решение из 3</div>${cnt}`;
+    case 'zav': return `<div class="ph">Совет</div><div class="duo"><div><span class="role">председатель</span>${pn(C.pres)}</div><div style="font-size:1.4em">→</div><div><span class="role">завхоз</span>${pn(C.zav)}</div></div><div class="big" style="font-size:2em">Завхоз выбирает, какое решение принять</div>${cnt}`;
+    case 'decree': { const d = S.decree; return `<div class="ph">${d.chaos ? 'Три срыва совета — решение приняли без вас' : 'Совет принял решение'}</div><div class="dec ${d.good ? 'good' : 'bad'}">${d.good ? '✅' : '❌'} ${esc(d.name)}</div><div class="sub">${RES[d.k][0]} ${RES[d.k][1]} ${d.good ? '+1' : '−1'}${!d.chaos && C ? ` · ${esc(P(C.pres).name)} и ${esc(P(C.zav).name)}, расскажите, что вам пришло. Кто-то может соврать…` : ''}</div>`; }
+    case 'power': { const pw = POWER[S.power.type]; return `<div class="ph">Сила председателя</div><div class="big">${pw[0]} ${pw[1]}</div><div class="sub">Вредное решение № ${S.bad}: ${pw[2]}. Решает ${pn(S.power.pres)}.</div>${cnt}`; }
+    case 'powerResult': { const pw = POWER[S.power.type]; return `<div class="ph">${pw[0]} ${pw[1]}</div><div class="big" style="font-size:2.2em">${S.power.type === 'check' ? `${esc(P(S.power.pres).name)} проверил(а) ${esc(P(S.power.target).name)}` : S.power.type === 'next' ? `Следующий председатель — ${esc(P(S.power.target).name)}` : `${esc(P(S.power.target).name)} отправлен(а) в Пустошь`}</div>${S.power.type === 'check' ? '<div class="sub">Скажет ли он правду о результате?</div>' : ''}`; }
+    case 'exTalk': { const ready = bunkerP.filter((p) => p.ready).length; return `<div class="ph">Изгнание</div><div class="big">Кого отправим в Пустошь?</div><div class="sub">Мест мало. Убеждайте, оправдывайтесь, вспоминайте, кто как голосовал и что выпадало в кризисах. Сторона изгнанного останется тайной.</div>${cnt}<div class="muted">готовы голосовать: ${ready} из ${bunkerP.length}</div>`; }
+    case 'exVote': { const done = bunkerP.filter((p) => p.voted).length; return `<div class="ph">Изгнание · голосование</div><div class="big">Голосуйте на телефонах</div><div class="sub">Каждый выбирает одного. Ничья — никого не изгоняют.</div>${cnt}<div class="muted">проголосовали: ${done} из ${bunkerP.length}</div>`; }
+    case 'exResult': {
+      const r = S.ex.result;
+      const tally = Object.entries(r.tally || {}).sort((a, b) => b[1] - a[1]).map(([id, v]) => `<span class="chip">${esc(P(Number(id)).name)}: <b>${v}</b></span>`).join('');
+      if (r.expelled) return `<div class="ph">Изгнание</div><div class="big">${esc(P(r.expelled).name)} уходит в Пустошь</div><div class="exp">${(S.ex.expelledLines || []).map((l) => `<div class="ln"><span>${esc(l.label)}:</span> ${esc(l.text)}</div>`).join('')}</div><div class="chips">${tally}</div><div class="sub">Кем он был на самом деле — узнаем только в конце.</div>`;
+      return `<div class="ph">Изгнание</div><div class="big">${r.saved ? `🛡 Охранник спас ${esc(P(r.saved).name)}!` : 'Голоса разделились'}</div><div class="chips">${tally}</div><div class="sub">${r.saved ? 'Тайная защита сработала — никто не изгнан.' : 'Никто не изгнан.'}</div>`;
+    }
+  }
+  return '';
+}
+function tick() {
+  const c = $('#cnt'); if (!c || !S) return;
+  const l = left(S.endsAt); c.textContent = '⏱ ' + l; c.classList.toggle('low', l <= 5);
+}
+setInterval(tick, 250);
+</script>
+</body>
+</html>

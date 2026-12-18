@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#101310">
+<title>Последний бункер</title>
+<style>
+  :root { --bg: #101310; --panel: rgba(255,255,255,.06); --line: rgba(255,255,255,.14); --text: #eef2e6; --muted: #a3ad97; --acc: #f2c14e; --red: #e5484d; --ok: #5ec27a; --cons: #ff5a5f; --surv: #57c7ff;
+    --mono: ui-monospace, Menlo, Consolas, monospace; --head: "Arial Narrow", "Roboto Condensed", system-ui, sans-serif; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 20% -10%, #2c3a22 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.1em; background: var(--acc); color: #261c00; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button.red { background: var(--red); color: #fff; } button.green { background: var(--ok); color: #062b12; }
+  button:disabled { opacity: .4; }
+  input[type=text], textarea, select { width: 100%; font: inherit; font-size: 1.05em; padding: .75em .9em; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  select option { color: #000; }
+  textarea { resize: none; height: 4.6em; }
+  .muted { color: var(--muted); } .center { text-align: center; }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(16,19,16,.93); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #clock { font: 800 1.15em var(--mono); } #clock.low { color: var(--red); }
+  .loc { font-size: .8em; padding: .15em .55em; border-radius: 8px; background: rgba(255,255,255,.1); }
+  .loc.waste { background: rgba(242,193,78,.2); color: var(--acc); }
+  #app, #mailbox { padding: 0 12px; max-width: 640px; margin: 0 auto; }
+  #app { padding-top: 12px; } #mailbox { padding-bottom: calc(env(safe-area-inset-bottom) + 110px); }
+  h2 { margin: .3em 0 .4em; font: 800 1.5em var(--head); text-transform: uppercase; letter-spacing: .02em; }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 800 2.4em var(--head); color: var(--acc); text-transform: uppercase; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .9em 1em; margin: .7em 0; }
+  .role { text-align: center; padding: 1.2em 1em; border-radius: 16px; margin: .7em 0; }
+  .role.surv { background: linear-gradient(160deg, rgba(87,199,255,.25), rgba(87,199,255,.05)); border: 2px solid var(--surv); }
+  .role.cons { background: linear-gradient(160deg, rgba(255,90,95,.28), rgba(255,90,95,.05)); border: 2px solid var(--cons); }
+  .role .t { font: 800 2em var(--head); text-transform: uppercase; }
+  .cover { text-align: center; padding: 1.6em 1em; border: 2px dashed var(--line); border-radius: 16px; color: var(--muted); }
+  .dl { display: grid; grid-template-columns: auto 1fr; gap: .35em .8em; } .dl .k { color: var(--muted); } .dl .closed { opacity: .45; }
+  .hand { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .rc { border-radius: 12px; padding: .6em .7em; background: rgba(255,255,255,.07); border: 2px solid transparent; display: flex; gap: .5em; align-items: center; }
+  .rc .ic { font-size: 1.5em; } .rc .v { margin-left: auto; font: 800 1.1em var(--mono); color: var(--acc); }
+  .rc.sel { border-color: var(--acc); background: rgba(242,193,78,.15); }
+  .rc.rot { background: rgba(255,90,95,.15); }
+  .plist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .plist button { background: rgba(255,255,255,.08); color: var(--text); border: 2px solid var(--line); font-weight: 700; text-align: left; display: flex; align-items: center; gap: .5em; padding: .75em .8em; }
+  .plist button.sel { border-color: var(--acc); background: rgba(242,193,78,.18); }
+  .dec { border-radius: 14px; padding: 1em; margin: .5em 0; font-weight: 800; font-size: 1.1em; display: flex; gap: .6em; align-items: center; }
+  .dec.good { background: rgba(94,194,122,.18); border: 2px solid var(--ok); }
+  .dec.bad { background: rgba(229,72,77,.18); border: 2px solid var(--red); }
+  .bigvote { display: flex; gap: 10px; } .bigvote button { flex: 1; font-size: 1.4em; padding: 1em; }
+  .bigvote button.on { outline: 4px solid #fff; }
+  .note { padding: .5em .7em; border-radius: 10px; background: rgba(242,193,78,.12); margin: .3em 0; font-size: .95em; }
+  .msg { padding: .55em .7em; border-radius: 12px; background: rgba(255,255,255,.07); margin: .35em 0; font-size: .95em; }
+  .msg.mine { background: rgba(87,199,255,.12); margin-left: 2em; }
+  .msg b { color: var(--acc); }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(16,19,16,.97) 30%); }
+  .bottom button { flex: 1; font-size: 1.1em; }
+  .hint { font-size: .9em; color: var(--muted); margin: .3em 0; line-height: 1.4; }
+  details summary { cursor: pointer; padding: .2em 0; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4em; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: .9em; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); background: #2a3324; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+  .rules li { margin: .25em 0; line-height: 1.4; }
+</style>
+<script src="/pause.js"></script>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="loc" id="loc"></span><span class="grow"></span><span id="clock"></span></div>
+<div id="app"></div>
+<div id="mailbox"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script src="/rejoin.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('bunker_room') || '';
+const KEY = () => 'bunker_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('bunker_room', urlRoom); history.replaceState(null, '', '/bunker'); }
+let S = null, es = null, off = 0, lastKey = '', lastMailKey = '', sel = [], showRole = false;
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
+function vib(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/bunker/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return false; } return true; }
+const RES = { food: ['🥫', 'Еда'], energy: ['⚡', 'Энергия'], morale: ['🎸', 'Мораль'], junk: ['🧦', 'Хлам'], rot: ['☠️', 'Порча'] };
+const POWER = { check: ['🔍', 'Проверка', 'Тайно узнайте, на чьей стороне один игрок.'], next: ['👑', 'Преемник', 'Назначьте следующего председателя.'], jail: ['⛓', 'Карцер', 'Отправьте одного игрока в Пустошь.'] };
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom(''); $('#mailbox').innerHTML = '';
+  $('#app').innerHTML = `<div class="hero"><div class="logo">☢ Последний бункер</div><div class="muted">выжившие против заговорщиков</div></div><div id="rejoinBox"></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('bunker_name') || localStorage.getItem('art_name') || '')}">
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Войти в бункер</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/bunker/api', room, toast, onToken: (t, r) => { room = r; localStorage.setItem('bunker_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые игроки смогут войти в следующей партии.'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/bunker/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
+    room = r.room; localStorage.setItem('bunker_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('bunker_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/bunker/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('bunker_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (prev && prev.phase !== S.phase) { sel = []; if (myTurn()) vib([60, 40, 60]); if (S.phase === 'roles') showRole = false; }
+    if (prev && S.me.inbox && prev.me.inbox && S.me.inbox.length > prev.me.inbox.length && !S.me.inbox[S.me.inbox.length - 1].mine) { vib([30, 30, 30]); toast('📨 Новое письмо'); }
+    render(); PauseUI.phone(S);
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#888' };
+const pn = (id) => `<span class="dot" style="background:${P(id).color}"></span> <b>${esc(P(id).name)}</b>`;
+function myTurn() {
+  const me = S.me, C = S.council;
+  if (S.phase === 'crisis') return !me.crisisSent;
+  if (S.phase === 'nominate' || S.phase === 'pres') return C && C.pres === me.id;
+  if (S.phase === 'zav') return C && C.zav === me.id;
+  if (S.phase === 'vote' || S.phase === 'exVote') return me.loc === 'bunker';
+  if (S.phase === 'power') return S.power && S.power.pres === me.id;
+  return false;
+}
+const rc = (c, on) => `<div class="rc ${on ? 'sel' : ''} ${c.k === 'rot' ? 'rot' : ''}" data-c="${c.id}"><span class="ic">${RES[c.k][0]}</span><span>${esc(c.name)}<br><span class="muted" style="font-size:.8em">${RES[c.k][1]}</span></span><span class="v">${c.k === 'rot' ? '−2' : c.k === 'junk' ? '' : '+' + c.v}</span></div>`;
+const plist = (ids, selId) => `<div class="plist">${ids.map((id) => `<button data-p="${id}" class="${selId === id ? 'sel' : ''}"><span class="dot" style="background:${P(id).color}"></span>${esc(P(id).name)}</button>`).join('')}</div>`;
+
+function roleBlock() {
+  const me = S.me;
+  if (!me.side) return '';
+  if (!showRole) return `<div class="cover" id="roleCover">🔒 Нажмите, чтобы посмотреть свою роль<br><span style="font-size:.85em">(прикройте экран от соседей)</span></div>`;
+  return `<div class="role ${me.side}" id="roleCover"><div class="muted">Ваша сторона</div><div class="t" style="color:var(--${me.side})">${me.side === 'cons' ? 'Заговорщик' : 'Выживший'}</div>
+    <div class="hint" style="color:var(--text)">${me.side === 'cons' ? 'Цель: развалить бункер — 6 вредных решений, обнулить любую шкалу или остаться в бункере в большинстве. Подкладывайте ☠️ Порчу в кризисы и не выдавайте себя.' : 'Цель: 5 полезных решений или продержаться 8 раундов до спасателей. Найдите заговорщиков и выгоните их в Пустошь.'}</div>
+    ${me.side === 'cons' ? `<div style="margin-top:.5em">${me.mates && me.mates.length ? 'Ваши сообщники: <b>' + esc(me.mates.join(', ')) + '</b>' : 'Вы — единственный заговорщик.'}</div>` : ''}<div class="hint">нажмите, чтобы скрыть</div></div>`;
+}
+
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  const lc = $('#loc'); lc.textContent = S.phase === 'lobby' ? '' : me.loc === 'waste' ? '🏜 Пустошь' : '🛡 Бункер'; lc.className = 'loc ' + (me.loc === 'waste' ? 'waste' : ''); lc.style.display = S.phase === 'lobby' || S.phase === 'end' ? 'none' : '';
+  renderMail();
+  const key = JSON.stringify([S.phase, S.round, me.loc, me.hand, me.notes, me.ability, me.dossier, me.crisisSent, me.myVote, me.myEx, me.cards, me.powerTargets, S.council && [S.council.pres, S.council.zav, S.council.pass], S.crisis && [S.crisis.name, !!S.crisis.result], S.decree, S.ex, S.power && S.power.done, S.winner, S.phase === 'lobby' ? S.players.map((p) => p.name) : S.players.map((p) => [p.id, p.loc]), sel, showRole, S.tracks]);
+  if (key === lastKey) return tick();
+  lastKey = key;
+  const app = $('#app');
+  setBottom('');
+
+  if (S.phase === 'lobby') {
+    app.innerHTML = `<h2>Вы в бункере!</h2><p class="muted">Ждём остальных: от 5 до 12 человек.</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <div class="card rules"><b>Коротко о правилах</b><ol style="padding-left:1.2em;margin:.4em 0">
+        <li>Тайно получите сторону: большинство — <b style="color:var(--surv)">выжившие</b>, несколько — <b style="color:var(--cons)">заговорщики</b>. И досье: профессия со способностью, багаж, фобия…</li>
+        <li><b>Кризис:</b> все тайно кладут карты ресурсов в общий котёл. Подходящие помогают, остальные вредят.</li>
+        <li><b>Совет:</b> председатель назначает завхоза, все голосуют. Из 3 карт-решений председатель тайно сбрасывает одну, завхоз из двух принимает одну.</li>
+        <li><b>Каждый второй раунд</b> кого-то изгоняют в <b>Пустошь</b>. Оттуда можно подкидывать в кризис помощь или беду.</li>
+        <li>Выжившие побеждают, если приняли 5 хороших решений, продержались 8 раундов или изгнали всех заговорщиков. Заговорщики — если приняли 6 плохих решений, обнулили шкалу или захватили большинство.</li></ol></div>
+      <button class="ghost" id="leave">Выйти</button>`;
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    setBottom(`<button id="start" ${S.players.length < 5 ? 'disabled' : ''}>Начать игру${S.players.length < 5 ? ` (ещё ${5 - S.players.length})` : ''}</button>`); $('#start').onclick = () => act('start');
+    return;
+  }
+  if (S.phase === 'end') {
+    const w = S.winner || {};
+    const won = me.side === w.side;
+    app.innerHTML = `<h2 style="color:var(--${w.side})">${w.side === 'cons' ? 'Победили заговорщики' : 'Победили выжившие'}</h2><p>${esc(w.reason || '')}</p>
+      <div class="role ${me.side}"><div class="t">${won ? '🎉 Вы победили!' : 'Вы проиграли'}</div><div class="muted">вы были ${me.side === 'cons' ? 'заговорщиком' : 'выжившим'}</div></div>
+      <div class="card">${S.players.map((p) => `<div style="margin:.3em 0"><span class="dot" style="background:${p.color}"></span> ${esc(p.name)} — <b style="color:var(--${p.side})">${p.side === 'cons' ? 'заговорщик' : 'выживший'}</b></div>`).join('')}</div>`;
+    if (me.isAdmin) { setBottom('<button id="again">Ещё партия</button>'); $('#again').onclick = () => act('start'); }
+    return;
+  }
+  const html = [];
+  html.push(actionHtml());
+  const handHtml = me.hand ? `<div class="card"><b>🎒 Мои карты</b><div style="height:6px"></div>${me.hand.length ? `<div class="hand">${me.hand.map((c) => rc(c, S.phase === 'crisis' && sel.includes(c.id))).join('')}</div>` : '<span class="muted">пусто</span>'}<div class="hint">В кризисе карта нужного типа добавляет своё число, любая другая отнимает 1, ☠️ Порча отнимает 2.</div></div>` : '';
+  const crisisNow = S.phase === 'crisis' && !me.crisisSent;
+  if (crisisNow) html.push(handHtml);
+  html.push(roleBlock());
+  if (me.loc === 'waste') html.push(`<div class="card" style="border-color:var(--acc)"><b>🏜 Вы в Пустоши</b><div class="hint">Голосовать нельзя, но в каждом кризисе можно тайно подкинуть в котёл одну карту — помощь или беду. Письма писать можно. Ваша сторона не изменилась!</div></div>`);
+  if (me.notes && me.notes.length) html.push(`<div class="card"><b>🔒 Тайные сведения</b>${me.notes.slice().reverse().map((n) => `<div class="note">${esc(n.text)}</div>`).join('')}</div>`);
+  if (me.dossier) html.push(`<div class="card"><b>📁 Моё досье</b><div class="hint">Остальные видят только открытые строки — по одной новой за раунд.</div><div class="dl">${me.dossier.map((l) => `<span class="k ${l.open ? '' : 'closed'}">${l.open ? '👁' : '🔒'} ${l.label}</span><span class="${l.open ? '' : 'closed'}">${esc(l.text)}</span>`).join('')}</div>
+    <div style="margin-top:.7em;padding-top:.6em;border-top:1px solid var(--line)"><b>Способность — ${esc(me.ability.name)}</b><div class="hint">${esc(me.ability.desc)}</div>${me.ability.used ? '<div class="muted">✓ уже использована</div>' : me.loc !== 'bunker' ? '<div class="muted">в Пустоши не работает</div>' : abilityControls()}</div></div>`);
+  if (!crisisNow) html.push(handHtml);
+  app.innerHTML = html.join('');
+  bind();
+  tick();
+}
+
+function abilityControls() {
+  const t = S.me.ability.target;
+  const can = ['talk', 'exTalk', 'crisis'].includes(S.phase);
+  if (!can) return '<div class="muted">Применить можно во время обсуждения или кризиса.</div>';
+  if (!t) return `<button id="abil" style="margin-top:.4em">Применить</button>`;
+  const ids = S.players.filter((p) => p.id !== S.me.id && (t === 'any' || p.loc === t)).map((p) => p.id);
+  if (!ids.length) return '<div class="muted">Сейчас нет подходящих игроков.</div>';
+  return `<select id="abilT" style="margin:.4em 0">${ids.map((id) => `<option value="${id}">${esc(P(id).name)}</option>`).join('')}</select><button id="abil">Применить</button>`;
+}
+
+function actionHtml() {
+  const me = S.me, C = S.council, ph = S.phase;
+  const wait = (t) => `<div class="card center"><div style="font-size:1.15em">${t}</div></div>`;
+  switch (ph) {
+    case 'roles': showRole = showRole; setBottom('<button id="ready">Понятно, к игре</button>'); return `<h2>Роли розданы</h2><p class="muted">Посмотрите свою роль ниже — так, чтобы не видели соседи. Заговорщиков в игре: <b>${S.consCount}</b>.</p>`;
+    case 'talk': {
+      const line = me.dossier ? me.dossier.filter((l) => l.open).pop() : null;
+      if (me.loc === 'bunker') setBottom(`<button id="ready">${S.players.find((p) => p.id === me.id).ready ? '✓ Готов(а)' : 'Готов(а) дальше'}</button>`);
+      return `<h2>Раунд ${S.round}: обсуждение</h2>${line ? `<div class="card">Сегодня все открывают: <b>${esc(line.label)}</b><br>У вас: <b style="color:var(--acc)">${esc(line.text)}</b></div>` : ''}<p class="hint">Расскажите, чем вы полезны бункеру. Присматривайтесь, кто врёт. Можно применить способность или написать тайное письмо (внизу).</p>`;
+    }
+    case 'crisis': {
+      const cr = S.crisis, max = me.loc === 'bunker' ? 2 : 1;
+      if (me.crisisSent) return `<h2>Кризис</h2>${crisisCard(cr)}${wait('✓ Ваши карты в котле. Ждём остальных…')}`;
+      setBottom(`<button class="ghost" id="cNone">Ничего не класть</button><button id="cSend" ${sel.length ? '' : 'disabled'}>Положить (${sel.length})</button>`);
+      return `<h2>Кризис!</h2>${crisisCard(cr)}<p class="hint">Выберите до ${max} карт${max > 1 ? '' : 'ы'} из «Моих карт» ниже и положите в общий котёл. Никто не узнает, чьи они.</p>`;
+    }
+    case 'crisisResult': { const r = S.crisis.result; return `<h2>Итог кризиса</h2><div class="card center"><div style="font:800 2.2em var(--mono);color:${r.outcome === 'fail' ? 'var(--red)' : 'var(--ok)'}">${r.total} / ${S.crisis.need}</div><div>${r.outcome === 'fail' ? 'Провал! Шкала падает на 2.' : r.outcome === 'great' ? 'Блестяще! Шкала растёт.' : 'Справились.'}</div></div>`; }
+    case 'nominate':
+      if (C.pres === me.id) { setBottom(`<button id="nom" ${sel[0] ? '' : 'disabled'}>Назначить завхоза</button>`); return `<h2>Вы — председатель</h2><p class="hint">Выберите завхоза. Потом все проголосуют, доверяют ли вам двоим.</p>${plist(C.eligible, sel[0])}`; }
+      return wait(`Председатель ${pn(C.pres)} выбирает завхоза…`);
+    case 'vote':
+      if (me.loc !== 'bunker') return wait(`Бункер голосует: ${pn(C.pres)} + ${pn(C.zav)}`);
+      return `<h2>Голосование</h2><div class="card">Председатель ${pn(C.pres)} предлагает завхоза ${pn(C.zav)}.<div class="hint">Если одобрить — они вдвоём примут одно решение из колоды. Три отказа подряд — решение примется само, случайное.</div></div><div class="bigvote"><button class="green ${me.myVote === true ? 'on' : ''}" id="vYes">Да</button><button class="red ${me.myVote === false ? 'on' : ''}" id="vNo">Нет</button></div>${me.myVote !== undefined ? '<p class="center muted">Голос принят — можно передумать</p>' : ''}`;
+    case 'voteResult': return wait(C.pass ? `✅ Одобрено (${C.yes}:${C.no}). ${pn(C.pres)} и ${pn(C.zav)} принимают решение.` : `❌ Отклонено (${C.yes}:${C.no}). Срывов подряд: ${S.chaos}/3.`);
+    case 'pres':
+      if (C.pres === me.id && me.cards) return `<h2>Сбросьте одно решение</h2><p class="hint">Тайно уберите одну карту. Оставшиеся две уйдут завхозу ${pn(C.zav)}.</p>${me.cards.map((c, i) => `<div class="dec ${c.good ? 'good' : 'bad'}" data-i="${i}">${c.good ? '✅' : '❌'} ${esc(c.name)}<span style="margin-left:auto;font-size:.8em">сбросить</span></div>`).join('')}`;
+      return wait(`Председатель ${pn(C.pres)} тайно сбрасывает одно решение из трёх…`);
+    case 'zav':
+      if (C.zav === me.id && me.cards) return `<h2>Примите решение</h2><p class="hint">Председатель оставил вам две карты. Выберите, какую принять.</p>${me.cards.map((c, i) => `<div class="dec ${c.good ? 'good' : 'bad'}" data-i="${i}">${c.good ? '✅' : '❌'} ${esc(c.name)}<span style="margin-left:auto;font-size:.8em">принять</span></div>`).join('')}`;
+      return wait(`Завхоз ${pn(C.zav)} выбирает, какое решение принять…`);
+    case 'decree': { const d = S.decree; return `<div class="dec ${d.good ? 'good' : 'bad'}">${d.good ? '✅' : '❌'} ${esc(d.name)}</div>${C && !d.chaos && (C.pres === me.id || C.zav === me.id) ? '<p class="hint">Расскажите всем, какие карты вам пришли. Можно сказать правду, а можно соврать…</p>' : ''}`; }
+    case 'power': {
+      const pw = POWER[S.power.type];
+      if (S.power.pres === me.id && me.powerTargets) { setBottom(`<button id="pw" ${sel[0] ? '' : 'disabled'}>${pw[0]} ${pw[1]}</button>`); return `<h2>${pw[0]} ${pw[1]}</h2><p class="hint">${pw[2]}</p>${plist(me.powerTargets, sel[0])}`; }
+      return wait(`${pw[0]} Председатель ${pn(S.power.pres)}: ${pw[1].toLowerCase()}…`);
+    }
+    case 'powerResult': return wait(S.power.type === 'check' ? `Председатель проверил ${pn(S.power.target)}` : S.power.type === 'next' ? `Следующий председатель — ${pn(S.power.target)}` : `${pn(S.power.target)} отправлен(а) в Пустошь`);
+    case 'exTalk':
+      if (me.loc === 'bunker') setBottom(`<button id="ready">${S.players.find((p) => p.id === me.id).ready ? '✓ Готов(а) голосовать' : 'Готов(а) голосовать'}</button>`);
+      return `<h2>Кого изгнать?</h2><p class="hint">Мест в бункере мало. Сейчас решите, кто уйдёт в Пустошь. Убеждайте, оправдывайтесь, вспоминайте, кто как голосовал на совете.</p>`;
+    case 'exVote': {
+      if (me.loc !== 'bunker') return wait('Бункер голосует, кого изгнать…');
+      const ids = S.players.filter((p) => p.loc === 'bunker' && p.id !== me.id).map((p) => p.id);
+      return `<h2>Голосуем: кого в Пустошь?</h2>${plist(ids, me.myEx)}${me.myEx ? '<p class="center muted">Голос принят — можно передумать</p>' : ''}`;
+    }
+    case 'exResult': { const r = S.ex.result; return wait(r.expelled ? `${pn(r.expelled)} уходит в Пустошь${r.expelled === me.id ? ' — это вы. Не сдавайтесь: из Пустоши тоже можно влиять!' : ''}` : r.saved ? `🛡 Охранник спас ${pn(r.saved)}!` : 'Голоса разделились — никто не изгнан.'); }
+  }
+  return '';
+}
+const crisisCard = (cr) => `<div class="card" style="border-color:var(--acc)"><div style="font-size:1.3em;font-weight:800">${RES[cr.k][0]} ${esc(cr.name)}</div><div class="muted">${esc(cr.text)}</div><div style="margin-top:.4em">Нужно: <b style="color:var(--acc);font-size:1.2em">${cr.need} ${RES[cr.k][0]} ${RES[cr.k][1].toLowerCase()}</b></div></div>`;
+
+function bind() {
+  const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
+  const rcv = $('#roleCover'); if (rcv) rcv.onclick = () => { showRole = !showRole; vib(10); lastKey = ''; render(); };
+  on('ready', () => act('ready'));
+  on('cSend', async () => { if (await act('crisis', { cards: sel })) sel = []; });
+  on('cNone', () => act('crisis', { cards: [] }));
+  on('nom', () => act('nominate', { target: sel[0] }));
+  on('pw', () => act('power', { target: sel[0] }));
+  on('vYes', () => { vib(20); act('vote', { yes: true }); });
+  on('vNo', () => { vib(20); act('vote', { yes: false }); });
+  on('abil', () => { const t = $('#abilT'); if (confirm('Применить способность? Её можно использовать только один раз.')) act('ability', t ? { target: Number(t.value) } : {}); });
+  document.querySelectorAll('[data-c]').forEach((el) => (el.onclick = () => {
+    if (S.phase !== 'crisis' || S.me.crisisSent) return;
+    const id = el.dataset.c, max = S.me.loc === 'bunker' ? 2 : 1;
+    if (sel.includes(id)) sel = sel.filter((x) => x !== id); else { if (sel.length >= max) sel.shift(); sel.push(id); }
+    vib(10); lastKey = ''; render();
+  }));
+  document.querySelectorAll('[data-p]').forEach((el) => (el.onclick = () => {
+    const id = Number(el.dataset.p);
+    if (S.phase === 'exVote') { vib(15); act('exvote', { target: id }); return; }
+    sel = [id]; vib(10); lastKey = ''; render();
+  }));
+  document.querySelectorAll('[data-i]').forEach((el) => (el.onclick = () => { vib(20); act(S.phase === 'pres' ? 'discard' : 'enact', { idx: Number(el.dataset.i) }); }));
+}
+
+// ——— письма: форма не перерисовывается, чтобы не терять набранный текст ———
+function renderMail() {
+  const box = $('#mailbox');
+  if (S.phase === 'lobby' || !S.me.side) { box.innerHTML = ''; lastMailKey = ''; return; }
+  const others = S.players.filter((p) => p.id !== S.me.id);
+  if (!$('#mailForm')) {
+    box.innerHTML = `<div class="card"><b>📨 Тайные письма</b><div class="hint">Письмо видит только получатель. На главном экране все увидят лишь, кто кому написал.</div>
+      <div id="inbox"></div>
+      <div id="mailForm"><select id="mTo"></select><div style="height:6px"></div><textarea id="mText" maxlength="160" placeholder="Текст письма…"></textarea><div style="height:6px"></div><button id="mSend" style="width:100%">Отправить тайно</button>
+      <details style="margin-top:.6em"><summary>🎁 Передать карту</summary><div class="hint">Карта уйдёт из вашей руки. Все увидят, что вы что-то передали.</div><select id="gCard"></select><div style="height:6px"></div><select id="gTo"></select><div style="height:6px"></div><button class="ghost" id="gSend" style="width:100%">Передать</button></details></div></div>`;
+    $('#mSend').onclick = async () => { const t = $('#mText').value.trim(); if (!t) return toast('Напишите текст'); if (await act('letter', { to: Number($('#mTo').value), text: t })) { $('#mText').value = ''; toast('Письмо отправлено'); } };
+    $('#gSend').onclick = async () => { const c = $('#gCard').value; if (!c) return toast('Нет карт'); if (confirm('Передать карту?')) act('gift', { to: Number($('#gTo').value), card: c }); };
+  }
+  const k = JSON.stringify([others.map((p) => [p.id, p.name, p.loc]), S.me.inbox, S.me.hand, S.settings.letters]);
+  if (k === lastMailKey) return;
+  lastMailKey = k;
+  const opts = others.map((p) => `<option value="${p.id}">${esc(p.name)}${p.loc === 'waste' ? ' (Пустошь)' : ''}</option>`).join('');
+  for (const id of ['mTo', 'gTo']) { const s = $('#' + id), v = s.value; s.innerHTML = opts; if (v && others.some((p) => String(p.id) === v)) s.value = v; }
+  const gc = $('#gCard'), gv = gc.value; gc.innerHTML = (S.me.hand || []).map((c) => `<option value="${c.id}">${RES[c.k][0]} ${esc(c.name)}</option>`).join(''); if (gv) gc.value = gv;
+  $('#mText').style.display = $('#mSend').style.display = $('#mTo').style.display = S.settings.letters ? '' : 'none';
+  const inbox = (S.me.inbox || []).slice().reverse();
+  $('#inbox').innerHTML = inbox.length ? inbox.slice(0, 12).map((m) => `<div class="msg ${m.mine ? 'mine' : ''}">${m.mine ? `→ <b>${esc(m.toName)}</b>` : `<b>${esc(m.fromName)}</b>`}: ${esc(m.text)}</div>`).join('') : '<p class="muted" style="font-size:.9em">Писем пока нет.</p>';
+}
+
+function tick() {
+  const c = $('#clock'); if (!c || !S) return;
+  if (S.endsAt && !['lobby', 'end'].includes(S.phase)) { const l = left(S.endsAt); c.textContent = '⏱ ' + l; c.classList.toggle('low', l <= 5); } else c.textContent = '';
+}
+setInterval(tick, 250);
+connect();
+</script>
+</body>
+</html>

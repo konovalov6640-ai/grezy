@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вернисаж — главный экран</title>
+<script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
+<style>
+  :root { --bg: #17120c; --panel: rgba(255,255,255,.05); --line: rgba(255,255,255,.13); --text: #fbf4e6; --muted: #bfae92; --gold: #e9b949; --red: #e5484d; --ok: #46c38b;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(1200px 700px at 50% -20%, #4a3418 0%, transparent 60%), radial-gradient(900px 600px at 100% 120%, #3a1f1f 0%, transparent 60%), var(--bg); color: var(--text); font-family: var(--sans); font-size: clamp(12px, 1vw, 24px); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: .65em 1.1em; background: var(--gold); color: #2a1d00; font-weight: 800; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.red { background: var(--red); color: #fff; }
+  button:disabled { opacity: .4; }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: .85em; height: .85em; border-radius: 50%; vertical-align: -.08em; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 1.2vh 1.4vw; gap: 1vh; }
+  header { display: flex; align-items: center; gap: 1em; }
+  header button { padding: .4em .8em; font-size: .85em; }
+  .logo { font: 600 1.7em var(--serif); color: var(--gold); letter-spacing: .02em; }
+  .grow { flex: 1; } .tag { color: var(--muted); font-family: var(--mono); }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  /* игра */
+  .play { display: grid; grid-template-columns: 27% 1fr 27%; gap: 1.2vw; height: 100%; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 1vh 1vw; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .panel h3 { margin: 0 0 .5em; font: 600 1.25em var(--serif); color: var(--gold); }
+  .art { display: grid; grid-template-columns: 3.2em 1fr; gap: .2em .7em; align-items: center; padding: .55em 0; border-bottom: 1px solid var(--line); }
+  .art:last-child { border-bottom: 0; }
+  .art img { width: 3.2em; aspect-ratio: 5/8; border-radius: 4px; grid-row: span 2; display: block; }
+  .art .nm { font-weight: 700; display: flex; align-items: center; gap: .4em; }
+  .art .medal { font-size: 1.2em; }
+  .pips i { display: inline-block; width: 1em; height: 1em; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); margin-right: 3px; vertical-align: -.15em; transition: background .3s; }
+  .vals { display: flex; gap: .3em; align-items: center; font-family: var(--mono); font-size: .9em; }
+  .vals span { min-width: 2.1em; text-align: center; padding: .1em .2em; border-radius: 5px; background: rgba(255,255,255,.07); }
+  .vals span.on { background: rgba(233,185,73,.25); color: var(--gold); }
+  .vals b { color: var(--gold); margin-left: .3em; }
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.2vh; min-height: 0; }
+  .lotimgs { display: flex; gap: 1.2vw; justify-content: center; min-height: 0; }
+  .lotimgs img { height: 46vh; aspect-ratio: 5/8; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,.6); animation: pop .5s cubic-bezier(.3,1.4,.5,1) both; }
+  .lotimgs.two img { height: 40vh; }
+  .backcard { height: 40vh; aspect-ratio: 5/8; border-radius: 10px; background: repeating-linear-gradient(45deg, #3a2a16 0 12px, #2c2010 12px 24px); border: 6px solid #6b4f22; display: grid; place-items: center; font-size: 5em; animation: float 3s ease-in-out infinite; }
+  @keyframes pop { from { transform: scale(.7) rotate(-3deg); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+  @keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
+  .typebig { font: 700 2em var(--serif); color: var(--gold); }
+  .typedesc { color: var(--muted); font-size: 1.1em; max-width: 34em; }
+  .bid { font: 800 4.4em var(--mono); color: var(--gold); line-height: 1; }
+  .who { font-size: 1.4em; }
+  .count { font: 800 2em var(--mono); }
+  .count.low { color: var(--red); animation: blink 1s steps(2) infinite; }
+  .going { font: 700 2em var(--serif); color: var(--red); min-height: 1.2em; }
+  @keyframes blink { 50% { opacity: .4 } }
+  .chips { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; max-width: 95%; }
+  .chip { display: inline-flex; align-items: center; gap: .4em; padding: .35em .85em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  .chip.cur { border-color: var(--gold); background: rgba(233,185,73,.18); transform: scale(1.08); }
+  .chip.done { border-color: var(--ok); } .chip.gone { opacity: .4; }
+  .stamp { font: 800 4.5em var(--serif); color: var(--red); border: .12em solid var(--red); border-radius: .2em; padding: 0 .3em; transform: rotate(-8deg); animation: stamp .45s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes stamp { from { transform: rotate(-8deg) scale(2.2); opacity: 0 } to { transform: rotate(-8deg) scale(1); opacity: 1 } }
+  .galrow { padding: .55em .5em; border-radius: 12px; border: 1px solid transparent; margin-bottom: .35em; }
+  .galrow.seller { border-color: var(--gold); background: rgba(233,185,73,.1); }
+  .galrow .top { display: flex; align-items: center; gap: .5em; font-weight: 700; }
+  .galrow .mem { font-size: .8em; color: var(--muted); font-weight: 400; }
+  .galrow .thumbs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: .35em; min-height: 1.4em; }
+  .galrow .thumbs img { height: 2.6em; aspect-ratio: 5/8; border-radius: 2px; }
+  .hc { margin-left: auto; color: var(--muted); font-weight: 400; font-family: var(--mono); }
+  .logline { color: var(--muted); font-size: .95em; text-align: center; min-height: 1.3em; }
+  /* лобби */
+  .lobby { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 1.6vh 3vw; height: 100%; }
+  .qrbox { text-align: center; }
+  .qr { background: #fff; padding: .8vw; border-radius: 14px; width: min(26vh, 17vw); margin: 0 auto; }
+  .qr svg { width: 100%; height: auto; display: block; }
+  .url { font: 700 1.1em var(--mono); color: var(--gold); margin-top: .5em; word-break: break-all; }
+  .room b { font: 900 1.8em var(--mono); color: var(--text); letter-spacing: .2em; margin-left: .3em; }
+  .title { font: 600 3em var(--serif); color: var(--gold); line-height: 1; }
+  .settings { display: grid; grid-template-columns: auto auto; gap: .5em 1em; align-items: center; justify-content: start; margin: .8em 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--text); border-radius: 0; padding: .4em .85em; font-weight: 600; }
+  .seg button.on { background: var(--gold); color: #2a1d00; }
+  .rules { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 1.2vh 1.5vw; min-height: 0; align-content: start; }
+  .steps { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8vw; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .8em 1em; display: flex; gap: .8em; align-items: flex-start; }
+  .step .n { font: 700 2.4em var(--serif); color: var(--gold); line-height: .9; }
+  .step .st { display: block; margin-bottom: .2em; font-size: 1.05em; font-weight: 700; }
+  .step span { color: var(--muted); font-size: .92em; line-height: 1.35; }
+  .types { display: grid; grid-template-columns: 1fr; gap: .3em; font-size: .95em; }
+  .types div { display: flex; gap: .6em; align-items: baseline; } .types .ic { font-size: 1.4em; width: 1.4em; text-align: center; }
+  .artists { display: flex; gap: .8vw; margin-top: .6em; }
+  .artists div { text-align: center; font-size: .8em; color: var(--muted); flex: 1; }
+  .artists img { width: 100%; max-width: 4.6em; aspect-ratio: 5/8; border-radius: 4px; display: block; margin: 0 auto .3em; }
+  .example { background: rgba(233,185,73,.08); border: 1px dashed rgba(233,185,73,.5); border-radius: 12px; padding: .6em .9em; font-size: .92em; line-height: 1.4; margin-top: .6em; }
+  /* итоги */
+  .res { display: flex; flex-direction: column; align-items: center; gap: 2vh; height: 100%; justify-content: center; }
+  .podium { display: flex; gap: 2.5vw; align-items: flex-end; }
+  .podium .pl { text-align: center; animation: pop .6s both; }
+  .podium img { height: 26vh; aspect-ratio: 5/8; border-radius: 6px; box-shadow: 0 14px 30px rgba(0,0,0,.5); }
+  .podium .aw { font: 800 2.2em var(--mono); color: var(--gold); }
+  .table { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: .8vw; width: 90%; }
+  .table .cell { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .6em .9em; display: flex; align-items: center; gap: .5em; }
+  .table .cell b.m { margin-left: auto; font-family: var(--mono); color: var(--gold); font-size: 1.3em; }
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(10,6,2,.9); display: none; align-items: center; justify-content: center; }
+  .modal.on { display: flex; }
+  .modal .box { background: #2a1f12; border: 1px solid var(--line); border-radius: 20px; padding: 1.3em 1.6em; min-width: 40vw; max-height: 80vh; overflow: auto; }
+  .prow { display: flex; align-items: center; gap: .7em; padding: .45em 0; border-bottom: 1px solid var(--line); }
+  #offline { position: fixed; inset: 0; background: rgba(10,6,2,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #3a2a16; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
+</style>
+<script src="/pause.js"></script>
+<script src="/rules-voice.js"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">🖼 Вернисаж</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="rulesBtn">❔ Правила</button>
+    <button class="ghost" id="plBtn">👥 Игроки</button>
+    <button class="ghost" id="stopBtn">⏹ Завершить</button>
+    <button class="ghost" id="sndBtn">🔊</button>
+    <button class="ghost" id="fsBtn">⛶</button>
+  </header>
+  <section id="stage"></section>
+</div>
+<div class="modal" id="pmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">👥 Игроки</b><span class="grow"></span><button class="ghost" id="pmClose">✕</button></div><p class="muted">Если кто-то ушёл, уберите его. Если в галерее никого не осталось, она будет пасовать, а её деньги сохранятся до конца.</p><div id="pmList"></div></div></div>
+<div class="modal" id="rmodal"><div class="box" style="max-width:80vw"><div style="display:flex;align-items:center"><b style="font-size:1.3em">❔ Правила</b><span class="grow"></span><button class="ghost" id="rmClose">✕</button></div><div id="rmBody"></div></div></div>
+<div id="offline">Нет связи с сервером… переподключаюсь</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, off = 0, es = null, lastKey = '', sound = true;
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('art_tv_room') || '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  unlockAudio();
+  const r = await fetch('/art/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+  return !r.error;
+}
+const TYPE = {
+  open: ['🔨', 'Открытый аукцион', 'Ставки с телефонов в любой момент. После каждой ставки отсчёт начинается заново.'],
+  round: ['🔄', 'Аукцион по кругу', 'Каждый по очереди: одна ставка выше прежней или пас. Продавец — последним.'],
+  sealed: ['✉️', 'Аукцион втёмную', 'Все тайно вводят ставку на телефоне. Побеждает самая высокая.'],
+  fixed: ['🏷️', 'Фиксированная цена', 'Продавец называет цену, остальные по очереди решают: купить или отказаться. Никто не взял — покупает сам продавец.'],
+  double: ['✌️', 'Двойной лот', 'К картине можно добавить вторую того же художника — обе продаются одним лотом.'],
+};
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#stopBtn').onclick = () => { if (confirm('Завершить партию и вернуться в лобби?')) act('lobby'); };
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; };
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+$('#pmClose').onclick = () => $('#pmodal').classList.remove('on');
+$('#rulesBtn').onclick = () => { $('#rmBody').innerHTML = rulesHtml(); $('#rmodal').classList.add('on'); };
+$('#rmClose').onclick = () => $('#rmodal').classList.remove('on');
+
+let AC = null;
+function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+document.addEventListener('click', unlockAudio);
+function beep(f, d, type = 'sine', v = .14, delay = 0) { if (!sound || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
+function hammer() { beep(180, .12, 'square', .2); beep(120, .25, 'triangle', .25, .05); }
+let ruVoice = null;
+function pickVoice() { try { ruVoice = speechSynthesis.getVoices().find((x) => /^ru/i.test(x.lang)) || null; } catch (e) {} }
+try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+function say(t) { if (!sound || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {} }
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/art/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    const prev = S; S = d; off = S.now - Date.now();
+    if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('art_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/art/tv?room=' + roomCode); }
+    sounds(prev, S); render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+
+const gal = (i) => (S.gals[i] || { name: '—' });
+const A = (i) => S.artists[i];
+function sounds(a, b) {
+  if (!a) return;
+  const la = a.lot, lb = b.lot;
+  if (b.phase === 'play' && a.phase !== 'play') say(`Раунд ${b.round}!`);
+  if (lb && lb.type && (!la || la.type !== lb.type || la.cards.length !== lb.cards.length) && ['open', 'round', 'sealed', 'fixedSet'].includes(lb.stage)) { beep(660, .12); beep(880, .2, 'sine', .14, .12); say(TYPE[lb.type][1]); }
+  if (lb && lb.best && (!la || !la.best || la.best.amount !== lb.best.amount)) beep(520 + Math.min(600, lb.best.amount * 6), .1, 'triangle', .12);
+  if (lb && lb.stage === 'sold' && (!la || la.stage !== 'sold')) {
+    hammer();
+    if (lb.ended) say('Пятая картина! Раунд окончен.');
+    else if (lb.free) say(`Картина достаётся галерее ${gal(lb.winner).name} бесплатно`);
+    else say(`Продано! ${gal(lb.winner).name}, за ${lb.price}`);
+  }
+  if (b.phase === 'roundEnd' && a.phase !== 'roundEnd') { beep(523, .2, 'square', .08); beep(659, .2, 'square', .08, .2); beep(784, .4, 'square', .08, .4); }
+  if (b.phase === 'end' && a.phase !== 'end' && b.final) say(`Побеждает галерея ${b.final[0].name}, у неё ${b.final[0].money}!`);
+}
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="prow"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b>${p.gi != null && S.gals[p.gi] ? `<span class="muted">галерея «${esc(S.gals[p.gi].name)}»</span>` : ''}<span class="muted">${p.online ? 'в сети' : '<span style="color:var(--red)">нет связи</span>'}</span><span class="grow"></span><button class="red" data-rm="${p.id}">Убрать</button></div>`).join('') || '<p class="muted">Никого нет</p>';
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = S.players.find((x) => x.id === Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name}?`)) act('kick', { id: pl.id }); }));
+}
+const pips = (a) => `<span class="pips">${Array.from({ length: S.roundEnd }, (_, i) => `<i style="${i < a.count ? `background:${a.color};border-color:${a.color}` : ''}"></i>`).join('')}</span>`;
+
+function rulesHtml() {
+  return `<div class="rules">
+    <div class="steps">
+      <div class="step"><div class="n">1</div><div><span class="st">Вы — галерея</span><span>У каждой 💰100 и картины на руке. Сколько у кого денег, видно только на своём телефоне.</span></div></div>
+      <div class="step"><div class="n">2</div><div><span class="st">Выставьте картину</span><span>Значок на картине — тип торгов. Деньги за проданную картину получаете вы. Купили свою сами — платите банку.</span></div></div>
+      <div class="step"><div class="n">3</div><div><span class="st">Раунд — до 5-й картины</span><span>Как только выставлена 5-я картина одного художника, раунд заканчивается. Её уже не продают.</span></div></div>
+      <div class="step"><div class="n">4</div><div><span class="st">Топ-3 художника: 30 / 20 / 10</span><span>Кого выставляли чаще всех — тот и дороже. Купленные картины приносят деньги, остальные художники в раунде стоят 0.</span></div></div>
+    </div>
+    <div class="types">${Object.values(TYPE).map((t) => `<div><span class="ic">${t[0]}</span><span><b>${t[1]}.</b> <span class="muted">${t[2]}</span></span></div>`).join('')}</div>
+    <div><div class="example" style="margin-top:0"><b>Цены копятся.</b> Волнин был первым в 1-м раунде (30) и третьим во 2-м (10) — во 2-м раунде его картина приносит 30 + 10 = <b>40</b>. Но только если он снова в тройке! После 4 раундов побеждает самая богатая галерея.</div>
+    <div class="example">💡 <b>Хитрость:</b> много картин одного художника на руке? Выставляйте его чаще — «раскрутите» сами. Поэтому за него можно платить больше.</div><div id="artistsRow"></div></div>
+  </div>`;
+}
+
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'art?r=' + S.room, S.room, S.phase !== 'lobby'); };
+function render() {
+  if (!S) return; RulesVoice.tv(S, 'art'); PauseUI.tv(S, act); cornerQR();
+  $('#hdr').textContent = S.phase === 'play' || S.phase === 'roundEnd' ? `раунд ${S.round} из ${S.rounds}` : '';
+  $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  $('#stopBtn').style.display = $('#plBtn').style.display = S.phase === 'lobby' ? 'none' : '';
+  $('#rulesBtn').style.display = S.phase === 'lobby' ? 'none' : '';
+  renderPm();
+  const L = S.lot;
+  const key = JSON.stringify([S.phase, S.round, L && [L.stage, L.seller, L.cards.map((c) => c.id), L.best, L.idx, L.offeree, L.price, L.winner, L.sealedDone, L.passed, L.ended], S.gals, S.artists.map((a) => [a.count, a.rank, a.values]), S.players.map((p) => [p.id, p.name, p.online]), S.settings, S.plan, S.planError, S.roundRes && S.roundRes.round, S.final, S.info && S.info.urls, S.room, S.log.length && S.log[S.log.length - 1].t]);
+  if (key === lastKey) return tick();
+  lastKey = key;
+  const el = $('#stage'), st = S.settings;
+
+  if (S.phase === 'lobby') {
+    const base = (S.info && S.info.urls[0]) || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + 'art?r=' + S.room;
+    const seg = (k, vals, labels) => `<span class="seg">${vals.map((v, i) => `<button class="${st[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${labels[i]}</button>`).join('')}</span>`;
+    const n = S.players.length;
+    const planText = S.planError ? '⚠️ ' + S.planError : (S.plan.mode === 'pairs' ? `${S.plan.g} галерей: люди по двое` : `${S.plan.g} галерей, каждый сам за себя`) + (S.plan.bots ? ` (ботов: ${S.plan.bots})` : '');
+    el.innerHTML = `<div class="lobby">
+      <div class="qrbox"><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room muted">код <b>${esc(S.room)}</b></div></div>
+      <div>
+        <div class="title">Вернисаж</div>
+        <div class="muted" style="font-size:1.15em;margin:.3em 0 .7em">Аукцион картин: покупайте тех художников, которые «выстрелят». От 3 до 12 игроков.</div>
+        <div class="chips" style="justify-content:flex-start">${S.players.map((p) => `<span class="chip" style="${p.online ? '' : 'opacity:.45'}">${p.bot ? '🤖' : `<span class="dot" style="background:${p.color}"></span>`}${esc(p.name)} <span style="opacity:.5;cursor:pointer" data-kick="${p.id}">✕</span></span>`).join('') || '<span class="muted">Ждём игроков…</span>'}</div>
+        <div class="settings">
+          <span>Раундов</span>${seg('rounds', [3, 4], ['3 (короче)', '4'])}
+          <span>Галереи</span>${seg('teams', ['auto', 'solo', 'pairs'], ['авто', 'каждый сам', 'парами'])}
+          <span>Скорость</span>${seg('speed', ['fast', 'normal', 'slow'], ['быстро', 'обычно', 'спокойно'])}
+        </div>
+        <div style="display:flex;align-items:center;gap:1em"><button id="startBtn" ${S.planError ? 'disabled' : ''}>Начать игру</button><button class="ghost" id="botBtn">🤖 Добавить бота</button><span class="muted">${esc(planText)}</span></div>
+      </div>
+      ${rulesHtml()}
+      </div>`;
+    $('#artistsRow').innerHTML = (`<div style="margin-top:.6em"><div class="muted" style="font-size:.9em">Художники — у каждого своя тема и цвет рамы${S.plan.g >= 6 ? '' : ' (Уютова — только при 6–7 галереях)'}:</div><div class="artists">${S.artists.map((a) => `<div><img src="${a.sample}" alt=""><b style="color:var(--text)">${esc(a.name)}</b><br>${esc(a.about)}</div>`).join('')}</div></div>`);
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = url; }
+    el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { let v = b.dataset.val; v = /^\d+$/.test(v) ? Number(v) : v; act('settings', { value: { [b.dataset.set]: v } }); }));
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
+    $('#startBtn').onclick = () => act('start');
+    $('#botBtn').onclick = () => act('addBot');
+    return;
+  }
+
+  if (S.phase === 'play') {
+    const artistsHtml = S.artists.map((a) => `<div class="art"><img src="${a.sample}" alt=""><div class="nm"><span class="dot" style="background:${a.color}"></span>${esc(a.name)}${a.rank >= 0 ? `<span class="medal">${['🥇', '🥈', '🥉'][a.rank]}</span>` : ''}<span class="grow"></span>${pips(a)}</div>
+      <div class="vals">${Array.from({ length: S.rounds }, (_, r) => { const v = a.values[r]; return `<span class="${v ? 'on' : ''}">${r < a.values.length ? v : r === a.values.length ? (a.rank >= 0 ? '+' + S.values[a.rank] : '·') : ''}</span>`; }).join('')}<b>= ${a.total}${a.rank >= 0 ? ` → ${a.potential}` : ''}</b></div></div>`).join('');
+    const galsHtml = S.gals.map((g) => `<div class="galrow ${L && L.seller === g.i && L.stage !== 'sold' ? 'seller' : ''}"><div class="top"><span class="dot" style="background:${g.color}"></span><span>${g.ai ? '🤖 ' : ''}${esc(g.name)}${g.bot ? ' <span class="muted">(пасует)</span>' : ''}</span><span class="hc" title="картин на руке">🂠 ${g.handCount}</span></div>
+      ${g.members.length > 1 ? `<div class="mem">${g.members.map((m) => `<span style="${m.online ? '' : 'opacity:.5'}">${esc(m.name)}</span>`).join(' · ')}</div>` : ''}
+      <div class="thumbs">${g.bought.map((c) => `<img src="/art/card/${c.id}" alt="">`).join('')}</div></div>`).join('');
+    el.innerHTML = `<div class="play">
+      <div class="panel"><h3>Художники</h3><div class="muted" style="font-size:.8em;margin-bottom:.3em">кружки — выставлено в раунде (5-я картина завершает раунд) · цифры — цена по раундам</div><div style="overflow:auto">${artistsHtml}</div></div>
+      <div class="center" id="lot">${lotHtml()}</div>
+      <div class="panel"><h3>Галереи</h3><div class="muted" style="font-size:.8em;margin-bottom:.3em">купленные в этом раунде картины · 🂠 — сколько на руке</div><div style="overflow:auto">${galsHtml}</div></div>
+    </div>`;
+    return tick();
+  }
+
+  if (S.phase === 'roundEnd' && S.roundRes) {
+    const rr = S.roundRes;
+    const top = rr.ranking.filter((x) => x.place >= 0);
+    const order = [1, 0, 2].map((i) => top[i]).filter(Boolean);
+    el.innerHTML = `<div class="res"><div class="title" style="font-size:2.6em">Итоги раунда ${rr.round}</div>
+      <div class="podium">${order.map((x) => `<div class="pl" style="animation-delay:${x.place * .3}s"><div style="font-size:2.4em">${['🥇', '🥈', '🥉'][x.place]}</div><img src="${A(x.a).sample}" alt=""><div><b>${esc(A(x.a).name)}</b> · ${x.count} карт.</div><div class="aw">+${x.award}</div><div class="muted">картина стоит <b style="color:var(--gold)">${x.worth}</b></div></div>`).join('')}</div>
+      <div class="muted">Не попали в тройку: ${rr.ranking.filter((x) => x.place < 0).map((x) => esc(A(x.a).name) + ' (' + x.count + ')').join(', ') || '—'} — их картины в этом раунде ничего не стоят.</div>
+      <div class="table">${rr.incomes.slice().sort((a, b) => b.income - a.income).map((x) => `<div class="cell"><span class="dot" style="background:${gal(x.gi).color}"></span>${esc(gal(x.gi).name)}<span class="muted" style="font-size:.85em">${x.bought.length} карт.</span><b class="m">+${x.income}</b></div>`).join('')}</div>
+      <button id="nx">${rr.last ? '🏁 Подвести итоги игры' : 'Следующий раунд ▶'}</button></div>`;
+    $('#nx').onclick = () => act('next');
+    return;
+  }
+
+  if (S.phase === 'end' && S.final) {
+    el.innerHTML = `<div class="res"><div class="title" style="font-size:2.6em">🏆 Победила галерея «${esc(S.final[0].name)}»</div>
+      <div class="table" style="width:70%">${S.final.map((x, i) => `<div class="cell" style="animation:pop .5s ${(S.final.length - i) * .25}s both"><span style="font-size:1.5em">${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><span class="dot" style="background:${x.color}"></span>${esc(x.name)}<b class="m">💰 ${x.money}</b></div>`).join('')}</div>
+      <div style="display:flex;gap:1em"><button id="again">Ещё партия</button><button class="ghost" id="toLobby">Сменить настройки</button></div></div>`;
+    $('#again').onclick = () => act('start');
+    $('#toLobby').onclick = () => act('lobby');
+  }
+}
+
+function lotHtml() {
+  const L = S.lot; if (!L) return '';
+  const seller = gal(L.seller);
+  const imgs = L.cards.length ? `<div class="lotimgs ${L.cards.length > 1 ? 'two' : ''}">${L.cards.map((c) => `<img src="${c.url}" alt="">`).join('')}</div>` : '';
+  const T = L.type ? TYPE[L.type] : null;
+  const typeLine = T ? `<div class="typebig">${T[0]} ${T[1]}</div><div class="typedesc">${T[2]}</div>` : '';
+  const sellerLine = `<div class="who">Продаёт: <b style="color:${seller.color}">${esc(seller.name)}</b></div>`;
+  const last = S.log.length ? `<div class="logline">${esc(S.log[S.log.length - 1].text)}</div>` : '';
+  const orderChips = () => `<div class="chips">${L.order.map((g, i) => `<span class="chip ${i === L.idx ? 'cur' : ''} ${i < L.idx ? 'gone' : ''}"><span class="dot" style="background:${gal(g).color}"></span>${esc(gal(g).name)}</span>`).join('')}</div>`;
+  switch (L.stage) {
+    case 'choose': return `<div class="backcard">🖼</div><div class="who">Ход галереи <b style="color:${seller.color}">${esc(seller.name)}</b></div><div class="muted" style="font-size:1.2em">выбирает картину на телефоне…</div><div class="count" id="cnt"></div>${last}`;
+    case 'double': return `${imgs}<div class="typebig">${TYPE.double[0]} ${TYPE.double[1]}</div><div class="typedesc">${TYPE.double[2]} Деньги получит тот, кто добавит вторую картину.</div><div class="who">Решает: <b>${esc(L.offeree != null ? gal(L.offeree).name : '…')}</b></div><div class="count" id="cnt"></div>`;
+    case 'open': return `${imgs}${typeLine}${sellerLine}<div class="bid">${L.best ? L.best.amount : '—'}</div><div class="who">${L.best ? `лидирует <b style="color:${gal(L.best.gi).color}">${esc(gal(L.best.gi).name)}</b>` : 'ставок пока нет — делайте ставки на телефонах!'}</div><div class="going" id="going"></div><div class="count" id="cnt"></div>`;
+    case 'round': return `${imgs}${typeLine}<div class="bid">${L.best ? L.best.amount : '—'}</div><div class="who">${L.best ? `лучшая ставка: <b>${esc(gal(L.best.gi).name)}</b>` : 'ставок пока нет'}</div>${orderChips()}<div class="count" id="cnt"></div>`;
+    case 'sealed': return `${imgs}${typeLine}${sellerLine}<div class="chips">${S.gals.map((g) => `<span class="chip ${(L.sealedDone || []).includes(g.i) ? 'done' : ''}"><span class="dot" style="background:${g.color}"></span>${esc(g.name)} ${(L.sealedDone || []).includes(g.i) ? '✉️' : '…'}</span>`).join('')}</div><div class="count" id="cnt"></div>`;
+    case 'fixedSet': return `${imgs}${typeLine}<div class="who"><b>${esc(seller.name)}</b> назначает цену…</div><div class="count" id="cnt"></div>`;
+    case 'fixed': return `${imgs}${typeLine}${sellerLine}<div class="bid">${L.price}</div><div class="who">цена · по очереди решают:</div>${orderChips()}<div class="count" id="cnt"></div>`;
+    case 'sold': {
+      if (L.ended) return `${imgs}<div class="stamp">Раунд окончен!</div><div class="who">Выставлена 5-я картина художника <b>${esc(A(L.cards[L.cards.length - 1].a).name)}</b>. Её уже не продают.</div>`;
+      const w = gal(L.winner);
+      const sealedInfo = L.sealedAll ? `<div class="chips">${S.gals.map((g) => `<span class="chip"><span class="dot" style="background:${g.color}"></span>${esc(g.name)}: <b>${L.sealedAll[g.i]}</b></span>`).join('')}</div>` : '';
+      return `${imgs}<div class="stamp">${L.free ? 'Без торгов' : 'Продано!'}</div><div class="who" style="font-size:1.7em"><b style="color:${w.color}">${esc(w.name)}</b> ${L.free ? 'получает бесплатно' : `за <b style="color:var(--gold)">${L.price}</b>`}</div>${sealedInfo}${last}`;
+    }
+  }
+  return '';
+}
+function tick() {
+  if (!S || S.phase !== 'play' || !S.lot) return;
+  const L = S.lot, c = $('#cnt'), g = $('#going');
+  const l = left(L.endsAt);
+  if (c) { c.textContent = L.stage === 'sold' ? '' : '⏱ ' + l; c.classList.toggle('low', l <= 3); }
+  if (g) g.textContent = L.stage === 'open' && L.best ? (l <= 1 ? 'Раз… два… три!' : l <= 2 ? 'Раз… два…' : l <= 3 ? 'Раз…' : '') : '';
+}
+let lastBeep = 0;
+setInterval(() => { tick(); if (S && S.lot && S.lot.stage === 'open' && S.lot.best) { const l = left(S.lot.endsAt); if (l <= 3 && l > 0 && l !== lastBeep) { lastBeep = l; beep(440, .08, 'square', .06); } } }, 250);
+</script>
+</body>
+</html>
