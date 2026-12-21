@@ -39,7 +39,7 @@ function makeCode() { for (;;) { let c = ''; for (let i = 0; i < 4; i++) c += AB
 function createRoom(code) {
   code = norm(code);
   if (code.length !== 4 || rooms.has(code) || otherTaken(code)) code = makeCode();
-  const R = { code, tv: new Set(), lastActive: Date.now(), phase: 'lobby', players: [], settings: { days: 5, trade: 180, stocks: 5, rumors: true }, timer: null, feed: [], stocks: [] };
+  const R = { code, tv: new Set(), lastActive: Date.now(), phase: 'lobby', players: [], settings: { days: 5, trade: 120, stocks: 5, rumors: true }, timer: null, feed: [], stocks: [] };
   rooms.set(code, R);
   return R;
 }
@@ -162,7 +162,7 @@ function startDay(R) {
   R.breakDone = false; R.margins = []; R.hype = null; R.tape = []; R.botRumorAt = {};
   R.dayIdx.push(R.stocks.length ? R.stocks[0].hist.length : 0);
   for (const s of R.stocks) { s.open = s.price; s.report = null; }
-  for (const p of inGame(R)) p.dayStart = equity(R, p);
+  for (const p of inGame(R)) { p.dayStart = equity(R, p); p.rumorsLeft = 2; } // 2 слуха на каждый день
   sample(R);
   giveTips(R);
   feed(R, 'news', `День ${R.day}. ${R.plan.ev.t}`);
@@ -500,7 +500,7 @@ function act(R, body) {
       if (!p || !p.inGame) throw new Error('Вы не участвуете');
       if (!R.settings.rumors) throw new Error('Слухи выключены');
       if (!['news', 'trade'].includes(R.phase)) throw new Error('Слух можно запустить во время торгов');
-      if (p.rumorsLeft <= 0) throw new Error('Слухи закончились');
+      if (p.rumorsLeft <= 0) throw new Error('Слухи на сегодня закончились — завтра будут ещё два');
       const text = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 90);
       if (text.length < 3) throw new Error('Напишите слух');
       p.rumorsLeft--;

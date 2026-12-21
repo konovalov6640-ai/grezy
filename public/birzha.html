@@ -151,7 +151,7 @@ function build() {
         <li>У вас ${fmtM(S.start)}. Цель — к концу игры иметь больше всех.</li>
         <li><b>Утро:</b> на экране новость дня, а вам на телефон — тайный инсайд с точностью. Можно делиться, а можно и соврать.</li>
         <li><b>Торги:</b> покупайте и продавайте. Нет акций — кнопка «📉 Шорт»: ставка на падение. Сделки двигают цену, покупка на 1% дороже продажи.</li>
-        <li><b>Слухи:</b> два раза за игру можно анонимно запустить слух в бегущую строку.</li>
+        <li><b>Слухи:</b> каждый день можно два раза анонимно запустить слух в бегущую строку.</li>
         <li><b>Закрытие:</b> выходят отчёты, цены прыгают. За шорты — 1% за ночь, а если цена улетит, брокер закроет их сам 🎺.</li></ol></div>
       <button class="ghost" id="leave">Выйти</button>`;
     $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
@@ -257,7 +257,7 @@ function renderRumor() {
   const k = JSON.stringify([me.rumorsLeft, S.rumors.map((r) => r.t)]);
   if (k === rumKey) return;
   rumKey = k;
-  $('#rumLeft').textContent = `Осталось: ${me.rumorsLeft} из 2.`;
+  $('#rumLeft').textContent = `Сегодня осталось: ${me.rumorsLeft} из 2.`;
   $('#rumSend').disabled = !me.rumorsLeft;
   $('#rumList').innerHTML = S.rumors.length ? `<div class="hint" style="margin-top:.6em">Слухи сегодня:</div>${S.rumors.slice().reverse().map((r) => `<div class="hint" style="color:var(--text)">📢 ${esc(r.text)}</div>`).join('')}` : '';
 }
