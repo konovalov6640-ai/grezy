@@ -135,11 +135,27 @@ function myTurn(s) {
   if (L.stage === 'open') return true;
   return false;
 }
-const pcard = (c, extra = '') => `<div class="pc ${extra}" data-card="${c.id}"><img src="${c.url}" alt="" loading="lazy"><span class="tt">${TYPE[c.t][0]}</span></div>`;
+const pcard = (c, extra = '', showVal) => `<div class="pc ${extra}" data-card="${c.id}"><img src="${c.url}" alt="" loading="lazy"><span class="tt">${TYPE[c.t][0]}</span>${showVal ? `<span style="position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.75);border-radius:8px;padding:1px 6px;font:700 .85em var(--mono);color:${A(c.a).potential ? 'var(--gold)' : 'var(--muted)'}">~${A(c.a).potential}</span>` : ''}</div>`;
 const pips = (a) => `<span class="pips">${Array.from({ length: S.roundEnd }, (_, i) => `<i style="${i < a.count ? `background:${a.color};border-color:${a.color}` : ''}"></i>`).join('')}</span>`;
 function artistTable() {
   return `<table>${S.artists.map((a) => `<tr><td><span class="dot" style="background:${a.color}"></span> ${esc(a.name)}</td><td>${pips(a)}</td><td style="text-align:right">${a.rank >= 0 ? `<b style="color:var(--gold)">${['🥇', '🥈', '🥉'][a.rank]} ${a.potential}</b>` : '<span class="muted">0</span>'}</td></tr>`).join('')}</table>
     <div class="hint">Справа — сколько сейчас принесла бы каждая картина художника, если раунд закончится прямо сейчас.</div>`;
+}
+// ——— подсказка: сколько принесёт картина и какая будет прибыль ———
+function lotEst(L) {
+  const a = A(L.cards[0].a), n = L.cards.length;
+  const maxCount = Math.max(...S.artists.map((x) => x.count));
+  return { a, n, now: a.potential * n, best: (a.total + S.values[0]) * n, early: maxCount <= 2, late: maxCount >= S.roundEnd - 1 };
+}
+function profitHtml(L, amount, mine) {
+  const e = lotEst(L), pr = e.now - amount;
+  const own = L.seller === S.me.gi;
+  let txt = `💡 ${e.n > 1 ? 'Обе картины' : 'Картина'} сейчас принес${e.n > 1 ? 'ут' : 'ёт'} <b style="color:var(--gold)">~${e.now}</b>`;
+  txt += e.now ? ` (лучший случай ${e.best}, вне тройки — 0)` : ` — художник пока вне тройки (лучший случай ${e.best})`;
+  if (amount != null) txt += `<br>При цене <b>${amount}</b> ваша прибыль: <b style="color:${pr >= 0 ? 'var(--ok)' : 'var(--red)'}">${pr >= 0 ? '+' : ''}${pr}</b>`;
+  txt += `<br><span style="opacity:.85">${e.early ? '⚠️ Раунд только начался — рейтинг ещё может сильно поменяться, платите осторожно.' : e.late ? '✓ Раунд вот-вот закончится — оценка надёжная.' : 'Раунд в середине — оценка примерная.'}</span>`;
+  if (own && amount != null) txt += `<br><span style="opacity:.85">Это ваша картина: если купите сами, деньги уйдут в банк. Если купит другой — деньги получите вы.</span>`;
+  return `<div class="hint" id="pfBox" style="background:rgba(233,185,73,.08);border-radius:10px;padding:.5em .7em;color:var(--text)">${txt}</div>`;
 }
 function stepper(min, max, label) {
   if (val < min) val = min; if (val > max) val = max;
@@ -230,29 +246,29 @@ function renderPlay(app) {
   } else if (L.stage === 'open') {
     const min = (L.best ? L.best.amount : 0) + 1;
     if (valKey !== vk) { val = min; valKey = vk; }
-    if (my.money < min) panel = `<div class="hint">${T[2]}</div><p class="muted">Денег на ставку не хватает (у вас ${my.money}).</p>`;
-    else { panel = `<div class="hint">${T[2]}</div>${stepper(min, my.money)}`; bottom = `<button id="bid">Ставлю <span id="bv">${val}</span></button>`; }
+    if (my.money < min) panel = `<div class="hint">${T[2]}</div>${profitHtml(L, null)}<p class="muted">Денег на ставку не хватает (у вас ${my.money}).</p>`;
+    else { panel = `<div class="hint">${T[2]}</div>${profitHtml(L, val)}${stepper(min, my.money)}`; bottom = `<button id="bid">Ставлю <span id="bv">${val}</span></button>`; }
   } else if (L.stage === 'round') {
     const cur = L.order[L.idx], min = (L.best ? L.best.amount : 0) + 1;
     if (cur === gi) {
       if (valKey !== vk) { val = min; valKey = vk; }
-      panel = `<div class="big">Ваша очередь</div><div class="hint">${T[2]}</div>${my.money >= min ? stepper(min, my.money) : `<p class="muted">Денег не хватает — только пас.</p>`}`;
+      panel = `<div class="big">Ваша очередь</div><div class="hint">${T[2]}</div>${profitHtml(L, my.money >= min ? val : null)}${my.money >= min ? stepper(min, my.money) : `<p class="muted">Денег не хватает — только пас.</p>`}`;
       bottom = `<button class="ghost" id="pass">Пас</button>${my.money >= min ? `<button id="bid">Ставлю <span id="bv">${val}</span></button>` : ''}`;
-    } else panel = `<div class="hint">${T[2]}</div><p>Очередь: <b>${esc(gal(cur).name)}</b></p><div class="chips">${L.order.map((g, i) => `<span class="chip" style="${i === L.idx ? 'border-color:var(--gold)' : i < L.idx ? 'opacity:.45' : ''}">${esc(gal(g).name)}</span>`).join('')}</div>`;
+    } else panel = `<div class="hint">${T[2]}</div>${profitHtml(L, null)}<p>Очередь: <b>${esc(gal(cur).name)}</b></p><div class="chips">${L.order.map((g, i) => `<span class="chip" style="${i === L.idx ? 'border-color:var(--gold)' : i < L.idx ? 'opacity:.45' : ''}">${esc(gal(g).name)}</span>`).join('')}</div>`;
   } else if (L.stage === 'sealed') {
     if (valKey !== vk) { val = my.sealed != null ? my.sealed : 0; valKey = vk; }
-    panel = `<div class="hint">${T[2]} Ничья — в пользу продавца, потом ближайшего к нему по кругу.</div>${my.sealed != null ? `<p class="lead">✓ Ставка отправлена: ${my.sealed}. Можно изменить, пока не все сдали.</p>` : ''}${stepper(0, my.money, '0 — не участвую')}`;
+    panel = `<div class="hint">${T[2]} Ничья — в пользу продавца, потом ближайшего к нему по кругу.</div>${my.sealed != null ? `<p class="lead">✓ Ставка отправлена: ${my.sealed}. Можно изменить, пока не все сдали.</p>` : ''}${profitHtml(L, val)}${stepper(0, my.money, '0 — не участвую')}`;
     bottom = `<button id="seal">${my.sealed != null ? 'Изменить' : 'Отправить тайно'} <span id="bv">${val}</span></button>`;
   } else if (L.stage === 'fixedSet') {
     if (L.seller === gi) {
       if (valKey !== vk) { val = Math.min(my.money, 10); valKey = vk; }
-      panel = `<div class="big">Назначьте цену</div><div class="hint">Остальные по очереди решат, купить ли за эту цену. Если никто не купит — картину покупаете вы сами, деньги уходят в банк.</div>${stepper(1, Math.max(1, my.money))}`;
+      panel = `<div class="big">Назначьте цену</div><div class="hint">Остальные по очереди решат, купить ли за эту цену. Если никто не купит — картину покупаете вы сами, деньги уходят в банк.</div>${(() => { const e = lotEst(L); return `<div class="hint" style="background:rgba(233,185,73,.08);border-radius:10px;padding:.5em .7em;color:var(--text)">💡 Для других ${e.n > 1 ? 'обе картины сейчас стоят' : 'картина сейчас стоит'} <b style="color:var(--gold)">~${e.now}</b>. Назначьте чуть ниже — тогда купят. Слишком дорого — придётся покупать самому (а это деньги в банк).</div>`; })()}${stepper(1, Math.max(1, my.money))}`;
       bottom = `<button id="price">Цена <span id="bv">${val}</span></button>`;
     } else panel = `<div class="big">${esc(seller.name)} назначает цену…</div>`;
   } else if (L.stage === 'fixed') {
     const cur = L.order[L.idx];
     if (cur === gi) {
-      panel = `<div class="big">Купить за ${L.price}?</div><div class="hint">Деньги получит ${esc(seller.name)}.</div>`;
+      panel = `<div class="big">Купить за ${L.price}?</div><div class="hint">Деньги получит ${esc(seller.name)}.</div>${profitHtml(L, L.price)}`;
       bottom = `<button class="ghost" id="pass">Отказаться</button><button id="accept" ${my.money < L.price ? 'disabled' : ''}>Купить за ${L.price}</button>`;
     } else panel = `<div class="hint">${T[2]}</div><p>Решает: <b>${esc(gal(cur).name)}</b></p>`;
   } else if (L.stage === 'sold') {
@@ -261,7 +277,7 @@ function renderPlay(app) {
   }
   const doubleIds = my.doubleOptions || [];
   app.innerHTML = `${partners}${lotHtml}<div class="card">${panel}</div>
-    <div class="card"><b>Мои картины</b> <span class="muted">(${my.hand.length})</span><div style="height:8px"></div>${my.hand.length ? `<div class="hand">${my.hand.map((c) => pcard(c, (sel === c.id ? 'sel ' : '') + (handMode === 'double' && !doubleIds.includes(c.id) ? 'dim' : ''))).join('')}</div>` : '<span class="muted">пусто</span>'}</div>
+    <div class="card"><b>Мои картины</b> <span class="muted">(${my.hand.length})</span><div style="height:8px"></div>${my.hand.length ? `<div class="hand">${my.hand.map((c) => pcard(c, (sel === c.id ? 'sel ' : '') + (handMode === 'double' && !doubleIds.includes(c.id) ? 'dim' : ''), true)).join('')}</div><div class="hint">Число внизу карты — сколько сейчас стоила бы картина этого художника (если раунд закончится прямо сейчас).</div>` : '<span class="muted">пусто</span>'}</div>
     <div class="card"><b>Цены художников</b> <span class="muted">· раунд ${S.round} из ${S.rounds}</span><div style="height:6px"></div>${artistTable()}</div>
     <details class="card"><summary>Типы торгов</summary>${Object.values(TYPE).map((t) => `<p style="margin:.4em 0"><b>${t[0]} ${t[1]}</b> — <span class="muted">${t[2]}</span></p>`).join('')}</details>`;
   setBottom(bottom);
@@ -273,7 +289,7 @@ function renderPlay(app) {
     sel = sel === el.dataset.card ? null : el.dataset.card; vib(10); lastKey = ''; render();
   }));
   const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
-  const upd = () => { const bv = $('#bv'); if (bv) bv.textContent = val; };
+  const upd = () => { const bv = $('#bv'); if (bv) bv.textContent = val; const pb = $('#pfBox'); if (pb && L && L.cards.length && ['open', 'round', 'sealed'].includes(L.stage)) pb.outerHTML = profitHtml(L, val); };
   if (document.querySelector('[data-d]')) {
     const st = L.stage, min = st === 'sealed' ? 0 : st === 'fixedSet' ? 1 : (L.best ? L.best.amount : 0) + 1;
     bindStepper(min, Math.max(min, my.money), upd);
