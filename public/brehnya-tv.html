@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Брехня — главный экран</title>
+<script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
+<style>
+  :root { --bg: #1a1024; --panel: rgba(255,255,255,.06); --line: rgba(255,255,255,.13); --text: #f6f0fb; --muted: #b2a3c2; --acc: #ffb347; --pink: #ff6fa5; --ok: #3ee08f; --red: #ff5c7a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(1100px 700px at 80% -20%, #5a2a6e 0%, transparent 60%), radial-gradient(900px 600px at -10% 120%, #6e3a1f 0%, transparent 60%), var(--bg); color: var(--text); font-family: var(--sans); font-size: clamp(12px, 1vw, 24px); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: .65em 1.1em; background: var(--acc); color: #2b1600; font-weight: 800; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.red { background: var(--red); color: #fff; } button:disabled { opacity: .4; }
+  .muted { color: var(--muted); } .dot { display: inline-block; width: .85em; height: .85em; border-radius: 50%; vertical-align: -.08em; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 1.2vh 1.4vw; gap: 1vh; }
+  header { display: flex; align-items: center; gap: 1em; } header button { padding: .4em .8em; font-size: .85em; }
+  .logo { font: 600 1.7em var(--serif); color: var(--acc); } .grow { flex: 1; } .tag { color: var(--muted); font-family: var(--mono); }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  .center { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; text-align: center; padding: 0 4vw; }
+  .qnum { font: 600 1.4em var(--serif); color: var(--acc); }
+  .dbl { display: inline-block; background: var(--pink); color: #fff; border-radius: 999px; padding: .15em .8em; margin-left: .6em; font: 800 .9em var(--sans); }
+  .question { font: 600 3.4em/1.2 var(--serif); max-width: 32em; }
+  .question .blank { display: inline-block; min-width: 4em; border-bottom: .08em solid var(--acc); color: var(--acc); }
+  .question.small { font-size: 2em; }
+  .hint { color: var(--muted); font-size: 1.25em; }
+  .count { font: 800 2.6em var(--mono); } .count.low { color: var(--red); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .4 } }
+  .chips { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; } .chip { display: inline-flex; align-items: center; gap: .4em; padding: .35em .85em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); font-size: 1.05em; }
+  .chip.done { border-color: var(--ok); background: rgba(62,224,143,.12); }
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(22em, 1fr)); gap: 1vw; width: 100%; max-width: 90vw; }
+  .opt { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .8em 1.1em; display: flex; align-items: center; gap: .8em; font-size: 1.5em; font-weight: 700; text-align: left; }
+  .opt .n { font: 800 1.1em var(--mono); color: var(--acc); min-width: 1.4em; }
+  .big { background: var(--panel); border: 2px solid var(--line); border-radius: 26px; padding: 1.4em 2em; min-width: 50vw; max-width: 80vw; animation: pop .35s ease-out; }
+  .big .t { font: 700 3.6em/1.15 var(--serif); }
+  .big.lie { border-color: var(--pink); } .big.truth { border-color: var(--ok); box-shadow: 0 0 60px rgba(62,224,143,.35); }
+  .verdict { font: 900 2.4em var(--sans); letter-spacing: .04em; margin-top: .3em; animation: pop .35s ease-out; }
+  .verdict.lie { color: var(--pink); } .verdict.truth { color: var(--ok); }
+  .who { font-size: 1.4em; margin-top: .4em; }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+  .trail { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; color: var(--muted); }
+  .trail span { background: rgba(255,255,255,.05); border-radius: 10px; padding: .25em .7em; }
+  .board { width: min(60em, 80vw); display: flex; flex-direction: column; gap: .5vh; }
+  .board div { display: flex; align-items: center; gap: .6em; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .5em 1em; font-size: 1.35em; font-weight: 700; }
+  .board .pts { margin-left: auto; font-family: var(--mono); } .board .d { font-family: var(--mono); color: var(--ok); min-width: 5em; text-align: right; }
+  .lobby { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 1.6vh 3vw; height: 100%; }
+  .qrbox { text-align: center; } .qr { background: #fff; padding: .8vw; border-radius: 14px; width: min(26vh, 17vw); margin: 0 auto; } .qr svg { width: 100%; height: auto; display: block; }
+  .url { font: 700 1.1em var(--mono); color: var(--acc); margin-top: .5em; word-break: break-all; }
+  .room b { font: 900 1.8em var(--mono); color: var(--text); letter-spacing: .2em; margin-left: .3em; }
+  .title { font: 600 3.2em var(--serif); color: var(--acc); line-height: 1; }
+  .settings { display: grid; grid-template-columns: auto auto; gap: .5em 1em; align-items: center; justify-content: start; margin: .8em 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--text); border-radius: 0; padding: .4em .85em; font-weight: 600; } .seg button.on { background: var(--acc); color: #2b1600; }
+  .lchips { display: flex; flex-wrap: wrap; gap: .5em; }
+  .rules { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8vw; align-content: start; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .8em 1em; }
+  .step .n { font: 600 1.25em var(--serif); color: var(--acc); margin-bottom: .3em; }
+  .step span { color: var(--muted); font-size: .92em; line-height: 1.4; display: block; }
+  .ex { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: .8vw; }
+  .ex div { border: 1px dashed rgba(255,179,71,.5); background: rgba(255,179,71,.06); border-radius: 12px; padding: .6em .9em; font-size: .92em; line-height: 1.4; }
+  .res { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5vw; height: 100%; align-content: center; }
+  .res .col { display: flex; flex-direction: column; gap: .8vh; }
+  .ttl div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .55em .9em; display: flex; gap: .7em; align-items: center; margin-bottom: .5vh; }
+  .ttl .ic { font-size: 1.7em; }
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(10,5,15,.9); display: none; align-items: center; justify-content: center; } .modal.on { display: flex; }
+  .modal .box { background: #2a1d36; border: 1px solid var(--line); border-radius: 20px; padding: 1.3em 1.6em; min-width: 40vw; max-width: 86vw; max-height: 84vh; overflow: auto; }
+  .prow { display: flex; align-items: center; gap: .7em; padding: .45em 0; border-bottom: 1px solid var(--line); }
+  #offline { position: fixed; inset: 0; background: rgba(10,5,15,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #3a2a4a; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
+</style>
+<script src="/pause.js"></script>
+<script src="/rules-voice.js"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">🤥 Брехня</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="moreBtn">+30 сек</button>
+    <button class="ghost" id="skipBtn">Дальше ⏭</button>
+    <button class="ghost" id="rulesBtn">❔ Правила</button>
+    <button class="ghost" id="plBtn">👥 Игроки</button>
+    <button class="ghost" id="stopBtn">⏹ Завершить</button>
+    <button class="ghost" id="sndBtn">🔊</button>
+    <button class="ghost" id="fsBtn">⛶</button>
+  </header>
+  <section id="stage"></section>
+</div>
+<div class="modal" id="pmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">👥 Игроки</b><span class="grow"></span><button class="ghost" id="pmClose">✕</button></div><p class="muted">Ушедший игрок остаётся в таблице со своими очками.</p><div id="pmList"></div></div></div>
+<div class="modal" id="rmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">❔ Правила</b><span class="grow"></span><button class="ghost" id="rmClose">✕</button></div><div class="rules" style="grid-template-columns:1fr 1fr;margin-top:.8em" id="rmBody"></div></div></div>
+<div id="offline">Нет связи с сервером… переподключаюсь</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pts = (x) => Number(x).toLocaleString('ru-RU');
+let S = null, off = 0, es = null, lastKey = '', sound = true, spoken = '';
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('brehnya_tv_room') || '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  unlockAudio();
+  const r = await fetch('/brehnya/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+  return !r.error;
+}
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#stopBtn').onclick = () => { if (confirm('Завершить партию и вернуться в лобби?')) act('lobby'); };
+$('#skipBtn').onclick = () => act('skip');
+$('#moreBtn').onclick = () => act('more');
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; if (!sound) try { speechSynthesis.cancel(); } catch (e) {} };
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+$('#pmClose').onclick = () => $('#pmodal').classList.remove('on');
+$('#rulesBtn').onclick = () => { $('#rmBody').innerHTML = rulesHtml(); $('#rmodal').classList.add('on'); };
+$('#rmClose').onclick = () => $('#rmodal').classList.remove('on');
+let AC = null;
+function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+document.addEventListener('click', unlockAudio);
+function beep(f, d, type = 'sine', v = .14, delay = 0, f2) { if (!sound || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
+const honk = () => { beep(220, .25, 'sawtooth', .08, 0, 160); beep(180, .35, 'sawtooth', .08, .25, 120); };
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .3, 'triangle', .1, i * .13));
+let ruVoice = null;
+function pickVoice() { try { ruVoice = speechSynthesis.getVoices().find((x) => /^ru/i.test(x.lang)) || null; } catch (e) {} }
+try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+function say(t) { if (!sound || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[«»]/g, '')); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {} }
+function sayOnce(key, t) { if (spoken === key) return; spoken = key; say(t); }
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/brehnya/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    S = d; off = S.now - Date.now();
+    if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('brehnya_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/brehnya/tv?room=' + roomCode); }
+    render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+const chip = (id, extra = '') => { const p = P(id); return `<span class="chip">${p.bot ? '🤖' : ''}<span class="dot" style="background:${p.color}"></span>${esc(p.name)}${extra}</span>`; };
+const qHtml = (q) => esc(q).replace('___', '<span class="blank">&nbsp;?&nbsp;</span>');
+const qSpeak = (q) => q.replace('___', '… пропуск …');
+
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="prow"><span class="dot" style="background:${p.color}"></span><b>${p.bot ? '🤖 ' : ''}${esc(p.name)}</b><span class="muted">${p.online ? 'в сети' : '<span style="color:var(--red)">нет связи</span>'}</span><span class="grow"></span><button class="red" data-rm="${p.id}">Убрать</button></div>`).join('');
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = S.players.find((x) => x.id === Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name}?`)) act('kick', { id: pl.id }); }));
+}
+function rulesHtml() {
+  return `<div class="step"><div class="n">1 · Вопрос ❓</div><span>На экране — настоящий удивительный факт с пропуском: «Национальное животное Шотландии — ___».</span></div>
+    <div class="step"><div class="n">2 · Брехня 🤥</div><span>Каждый тайно пишет на телефоне правдоподобную выдумку. Случайно написали правду — игра попросит придумать другое.</span></div>
+    <div class="step"><div class="n">3 · Ищем правду 🔍</div><span>Все выдумки перемешиваются с правдой. Выберите, что из этого правда. Свою брехню выбрать нельзя. Можно отметить 😂 самую смешную.</span></div>
+    <div class="step"><div class="n">4 · Очки 🏆</div><span>Нашли правду — +1000. Кто-то поверил вашей брехне — +500 за каждого. Последний вопрос — очки ×2!</span></div>`;
+}
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'brehnya?r=' + S.room, S.room, !['lobby', 'end'].includes(S.phase)); };
+
+// шаг раскрытия по прошедшему времени фазы (на паузе время «стоит»)
+function revealPos() {
+  const el = Math.max(0, S.phaseLen - (S.endsAt - now()) / 1000);
+  const n = S.reveal.length;
+  for (let i = 0; i < n; i++) {
+    const len = i === n - 1 ? S.truthStep : S.step;
+    const start = i * S.step;
+    if (el < start + len || i === n - 1) return { i, shown: el - start >= len * 0.45 };
+  }
+  return { i: n - 1, shown: true };
+}
+
+function render() {
+  if (!S) return; RulesVoice.tv(S, 'brehnya'); PauseUI.tv(S, act); cornerQR();
+  const playing = !['lobby', 'end'].includes(S.phase);
+  $('#hdr').textContent = playing ? `вопрос ${S.qi + 1} из ${S.total}` : '';
+  $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  for (const id of ['stopBtn', 'plBtn', 'rulesBtn', 'skipBtn']) $('#' + id).style.display = playing ? '' : 'none';
+  $('#moreBtn').style.display = ['write', 'choose'].includes(S.phase) ? '' : 'none';
+  renderPm();
+  let rp = null;
+  if (S.phase === 'reveal') rp = revealPos();
+  const key = JSON.stringify([S.phase, S.qi, S.phase === 'lobby' ? [S.players, S.settings, S.info && S.info.urls] : 0, ['write', 'choose'].includes(S.phase) ? S.players.map((p) => p.done) : 0, S.options.length, rp, S.winner && S.winner.ranking, S.room]);
+  if (key !== lastKey) { lastKey = key; build(rp); }
+  tick();
+}
+
+function build(rp) {
+  const el = $('#stage'), st = S.settings;
+  if (S.phase === 'lobby') {
+    const base = (S.info && S.info.urls[0]) || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + 'brehnya?r=' + S.room;
+    const seg = (k, vals, labels) => `<span class="seg">${vals.map((v, i) => `<button class="${st[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${labels[i]}</button>`).join('')}</span>`;
+    const n = S.players.length;
+    el.innerHTML = `<div class="lobby">
+      <div class="qrbox"><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room muted">код <b>${esc(S.room)}</b></div></div>
+      <div><div class="title">Брехня</div>
+        <div class="muted" style="font-size:1.15em;margin:.3em 0 .7em">Игра на блеф: придумайте выдумку, в которую поверят, и найдите правду среди чужих. Все факты — настоящие (в игре ${S.qCount} вопросов). От 3 до 12 игроков, 15–25 минут.</div>
+        <div class="lchips">${S.players.map((p) => `<span class="chip" style="${p.online ? '' : 'opacity:.45'}">${p.bot ? '🤖' : ''}<span class="dot" style="background:${p.color}"></span>${esc(p.name)} <span style="opacity:.5;cursor:pointer" data-kick="${p.id}">✕</span></span>`).join('') || '<span class="muted">Ждём игроков…</span>'}</div>
+        <div class="settings"><span>Вопросов</span>${seg('questions', [5, 7, 10], ['5', '7', '10'])}<span>Время на брехню</span>${seg('write', [45, 60, 90], ['45 сек', '60 сек', '90 сек'])}</div>
+        <button id="startBtn" ${n < 3 ? 'disabled' : ''}>Начать игру${n < 3 ? ` (ещё ${3 - n})` : ''}</button> <button class="ghost" id="botBtn">🤖 Добавить бота</button> <span class="muted">у ботов заготовлены свои выдумки</span></div>
+      <div class="rules">${rulesHtml()}<div class="ex">
+        <div><b>Вопрос:</b> «Национальное животное Шотландии — ___». Вася пишет «лох-несское чудовище», Маша — «овца».</div>
+        <div><b>На экране:</b> 1. овца · 2. единорог · 3. лох-несское чудовище · 4. волынщик. Петя выбирает «овцу» — Маша получает +500.</div>
+        <div><b>Правда:</b> единорог! Кто выбрал его — +1000. А «волынщик» — брехня ведущего: за неё очков никому.</div></div></div></div>`;
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = url; }
+    el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => act('settings', { value: { [b.dataset.set]: Number(b.dataset.val) } })));
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
+    $('#startBtn').onclick = () => act('start');
+    $('#botBtn').onclick = () => act('addBot');
+    return;
+  }
+  if (S.phase === 'end') {
+    const w = S.winner;
+    el.innerHTML = `<div class="res"><div class="col"><div class="title" style="font-size:2.8em">👑 ${esc(w.ranking[0] ? w.ranking[0].name : '')}</div><div class="muted" style="font-size:1.2em">Главный по брехне и правде!</div>
+        <div class="board" style="width:100%">${w.ranking.map((x, i) => `<div><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><span class="dot" style="background:${x.color}"></span>${x.bot ? '🤖 ' : ''}${esc(x.name)}<span class="pts">${pts(x.score)}</span></div>`).join('')}</div>
+        <div style="display:flex;gap:1em;margin-top:1vh"><button id="again">Ещё партия</button><button class="ghost" id="toLobby">В лобби</button></div></div>
+      <div class="col"><h3 style="font:600 1.5em var(--serif);color:var(--acc);margin:0">🏆 Титулы</h3><div class="ttl">${w.titles.map((t) => `<div><span class="ic">${t.icon}</span><span><b>${esc(t.title)}</b> — <span class="dot" style="background:${t.color}"></span> ${esc(t.name)}<br><span class="muted">${esc(t.why)}</span></span></div>`).join('') || '<div class="muted">Без титулов в этот раз</div>'}</div>
+        ${w.best ? `<h3 style="font:600 1.5em var(--serif);color:var(--acc);margin:.5em 0 0">😂 Лучшая брехня игры</h3><div class="ttl"><div><span class="ic">🎖</span><span><span class="muted">${esc(w.best.q.replace('___', '…'))}</span><br><b style="font-size:1.3em">«${esc(w.best.text)}»</b><br>${w.best.authors.map((a) => esc(P(a).name)).join(', ')} · ${w.best.likes} 😂</span></div></div>` : ''}</div></div>`;
+    $('#again').onclick = () => act('start'); $('#toLobby').onclick = () => act('lobby');
+    sayOnce('end' + S.qi, `Игра окончена! Побеждает ${w.ranking[0] ? w.ranking[0].name : ''}!`);
+    if (spoken === 'end' + S.qi && !el.dataset.fan) { fanfare(); el.dataset.fan = 1; }
+    return;
+  }
+  el.dataset.fan = '';
+  const head = `<div class="qnum">Вопрос ${S.qi + 1} из ${S.total}${S.double ? '<span class="dbl">ФИНАЛ · очки ×2</span>' : ''}</div>`;
+  const chips = S.players.filter((p) => p.inGame).map((p) => `<span class="chip ${p.done ? 'done' : ''}">${p.bot ? '🤖' : ''}<span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.done ? ' ✓' : ''}</span>`).join('');
+  if (S.phase === 'write') {
+    el.innerHTML = `<div class="center">${head}<div class="question">${qHtml(S.q.q)}</div><div class="hint">Придумайте на телефоне правдоподобную брехню 🤥</div><div class="count" id="cnt"></div><div class="chips">${chips}</div></div>`;
+    sayOnce('w' + S.qi, `Вопрос ${S.qi + 1}${S.double ? ', финальный, очки удваиваются' : ''}. ${qSpeak(S.q.q)}`);
+    return;
+  }
+  if (S.phase === 'choose') {
+    el.innerHTML = `<div class="center">${head}<div class="question small">${qHtml(S.q.q)}</div>
+      <div class="opts">${S.options.map((o) => `<div class="opt"><span class="n">${o.id}</span>${esc(o.text)}</div>`).join('')}</div>
+      <div class="hint">Что из этого правда? Выбирайте на телефоне 🔍</div><div class="count" id="cnt"></div><div class="chips">${chips}</div></div>`;
+    if (spoken !== 'c' + S.qi) { beep(660, .15, 'sine', .1); beep(880, .2, 'sine', .1, .15); }
+    sayOnce('c' + S.qi, 'Брехня собрана! Ищите правду.');
+    return;
+  }
+  if (S.phase === 'reveal' && rp) {
+    const r = S.reveal[rp.i];
+    const trail = S.reveal.slice(0, rp.i).map((x) => `<span>${x.house ? '🏠' : '🤥'} ${esc(x.text)}</span>`).join('');
+    let verdict = '';
+    if (rp.shown) {
+      if (r.truth) verdict = `<div class="verdict truth">✅ ЭТО ПРАВДА!</div><div class="who">${r.pickers.length ? 'Нашли правду: ' + r.pickers.map((id) => chip(id, ` <b style="color:var(--ok)">+${pts(1000 * (S.double ? 2 : 1))}</b>`)).join(' ') : 'Правду не нашёл никто 😱'}</div>`;
+      else if (r.house) verdict = `<div class="verdict lie">🏠 БРЕХНЯ ВЕДУЩЕГО!</div><div class="who muted">За неё очков никому</div>`;
+      else verdict = `<div class="verdict lie">🤥 БРЕХНЯ!</div><div class="who">Автор: ${r.authors.map((a) => chip(a, ` <b style="color:var(--acc)">+${pts(r.pickers.length * 500 * (S.double ? 2 : 1))}</b>`)).join(' ')}${r.likes ? ` · ${r.likes} 😂` : ''}</div>`;
+    }
+    el.innerHTML = `<div class="center"><div class="question small">${qHtml(S.q.q)}</div>
+      <div class="big ${rp.shown ? (r.truth ? 'truth' : 'lie') : ''}"><div class="t">${esc(r.text)}</div>${!r.truth || !rp.shown ? `<div class="who">${r.pickers.length ? 'Выбрали: ' + r.pickers.map((id) => chip(id)).join(' ') : '<span class="muted">Никто не выбрал</span>'}</div>` : ''}</div>
+      ${verdict}${trail ? `<div class="trail">${trail}</div>` : ''}</div>`;
+    const k = `r${S.qi}-${rp.i}-${rp.shown ? 1 : 0}`;
+    if (rp.shown) { if (spoken !== k) { if (r.truth) fanfare(); else honk(); } sayOnce(k, r.truth ? 'Это правда!' : r.house ? 'Брехня ведущего!' : `Брехня! Её написал${r.authors.length > 1 ? 'и' : ''} ${r.authors.map((a) => P(a).name).join(' и ')}.`); }
+    else sayOnce(k, r.truth ? `А правда — ${r.text}?` : `${r.text}.${r.pickers.length ? ' Выбрали: ' + r.pickers.map((id) => P(id).name).join(', ') + '.' : ''}`);
+    return;
+  }
+  if (S.phase === 'scores') {
+    const rank = S.players.filter((p) => p.inGame).slice().sort((a, b) => b.score - a.score);
+    el.innerHTML = `<div class="center"><div class="qnum">После вопроса ${S.qi + 1} из ${S.total}</div><div class="hint">Правда: <b style="color:var(--ok)">${esc(S.answer)}</b></div>
+      <div class="board">${rank.map((p, i) => `<div><span>${i + 1}.</span><span class="dot" style="background:${p.color}"></span>${p.bot ? '🤖 ' : ''}${esc(p.name)}<span class="d">${S.delta[p.id] ? '+' + pts(S.delta[p.id]) : ''}</span><span class="pts">${pts(p.score)}</span></div>`).join('')}</div>
+      ${S.unpicked && S.unpicked.length ? `<div class="hint" style="font-size:1em">Никто не поверил: ${S.unpicked.map((u) => `«${esc(u.text)}» (${u.authors.map((a) => esc(P(a).name)).join(', ')})`).join(' · ')}</div>` : ''}</div>`;
+    return;
+  }
+}
+function tick() { const c = $('#cnt'); if (c && S) { const l = left(S.endsAt); c.textContent = '⏱ ' + l; c.classList.toggle('low', l <= 10); } }
+setInterval(() => { if (S && S.phase === 'reveal') render(); else tick(); }, 250);
+</script>
+</body>
+</html>
