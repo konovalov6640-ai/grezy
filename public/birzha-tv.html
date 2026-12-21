@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Биржа — главный экран</title>
+<script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
+<style>
+  :root { --bg: #0b1220; --panel: rgba(255,255,255,.05); --line: rgba(255,255,255,.12); --text: #eef2f8; --muted: #8e9bb0; --acc: #ffd166; --up: #2ee59d; --down: #ff5c7a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(1200px 700px at 70% -20%, #16324a 0%, transparent 60%), radial-gradient(900px 600px at 0% 120%, #2a1838 0%, transparent 60%), var(--bg); color: var(--text); font-family: var(--sans); font-size: clamp(12px, 1vw, 24px); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: .65em 1.1em; background: var(--acc); color: #2b1d00; font-weight: 800; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.red { background: var(--down); color: #fff; } button:disabled { opacity: .4; }
+  .muted { color: var(--muted); } .up { color: var(--up); } .down { color: var(--down); }
+  .dot { display: inline-block; width: .85em; height: .85em; border-radius: 50%; vertical-align: -.08em; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 1.2vh 1.4vw 0; gap: 1vh; }
+  header { display: flex; align-items: center; gap: 1em; } header button { padding: .4em .8em; font-size: .85em; }
+  .logo { font: 600 1.7em var(--serif); color: var(--acc); }
+  .grow { flex: 1; } .tag { color: var(--muted); font-family: var(--mono); }
+  #stage { flex: 1; min-height: 0; position: relative; padding-bottom: 1vh; }
+  .play { display: grid; grid-template-columns: minmax(0, 1fr) 25%; gap: 1.2vw; height: 100%; }
+  .board { display: grid; gap: .9vw; min-height: 0; position: relative; }
+  .stk { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .8em 1em; display: flex; flex-direction: column; min-height: 0; position: relative; overflow: hidden; transition: border-color .3s, box-shadow .3s; }
+  .stk.flashUp { border-color: var(--up); box-shadow: 0 0 24px rgba(46,229,157,.35); } .stk.flashDown { border-color: var(--down); box-shadow: 0 0 24px rgba(255,92,122,.35); }
+  .stk .top { display: flex; align-items: center; gap: .5em; font-weight: 800; font-size: 1.15em; }
+  .stk .em { font-size: 1.5em; }
+  .stk .trait { color: var(--muted); font-size: .8em; margin: .15em 0 .3em; }
+  .stk .pr { display: flex; align-items: baseline; gap: .6em; }
+  .stk .p { font: 800 2.1em var(--mono); } .stk .c { font: 700 1.1em var(--mono); }
+  .stk .chart { flex: 1; min-height: 3em; margin-top: .3em; }
+  .stk .chart svg { width: 100%; height: 100%; display: block; }
+  .stk .rep { position: absolute; inset: auto 0 0 0; padding: .6em 1em; background: rgba(5,10,20,.88); border-top: 1px solid var(--line); display: none; }
+  .stk .rep.on { display: block; animation: rise .5s ease-out; }
+  .stk .rep b { font: 800 1.6em var(--mono); display: block; }
+  .stk .rep span { font-size: .9em; line-height: 1.3; }
+  @keyframes rise { from { transform: translateY(100%); } to { transform: none; } }
+  .banner { position: absolute; inset: 8% 10%; z-index: 5; background: rgba(10,16,30,.94); border: 2px solid var(--acc); border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 2em; gap: .6em; animation: pop .4s ease-out; }
+  .banner .k { font: 600 1.4em var(--serif); color: var(--acc); } .banner .h { font: 700 2.8em var(--serif); line-height: 1.15; } .banner .s { color: var(--muted); font-size: 1.2em; }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 1vh 1vw; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .5em; }
+  .panel h3 { margin: .3em 0 .1em; font: 600 1.15em var(--serif); color: var(--acc); }
+  .phase { text-align: center; } .phase .t { font: 600 1.7em var(--serif); } .phase .d { color: var(--muted); margin-top: .2em; line-height: 1.35; font-size: .95em; }
+  .count { font: 800 2.6em var(--mono); text-align: center; } .count.low { color: var(--down); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .4 } }
+  .items { display: flex; flex-direction: column; gap: .3em; font-size: .92em; line-height: 1.3; }
+  .items .brk { color: var(--acc); font-weight: 700; } .items .rum { background: rgba(179,136,255,.12); border-radius: 8px; padding: .3em .5em; }
+  .items .new { animation: pop .4s ease-out; }
+  .place { display: flex; align-items: center; gap: .45em; padding: .25em 0; border-bottom: 1px solid var(--line); font-weight: 700; }
+  .place .mv { margin-left: auto; font-family: var(--mono); }
+  #ticker { height: 2.4em; border-top: 1px solid var(--line); background: rgba(0,0,0,.35); overflow: hidden; white-space: nowrap; display: none; margin: 0 -1.4vw; }
+  #ticker .run { display: inline-block; padding-left: 100%; animation: tick 60s linear infinite; font: 700 1.05em/2.4em var(--mono); }
+  #ticker .it { margin-right: 2.5em; } #ticker .rm { color: #c9a7ff; }
+  @keyframes tick { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+  .lobby { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto 1fr; gap: 1.4vh 3vw; height: 100%; overflow: hidden; }
+  .qrbox { text-align: center; } .qr { background: #fff; padding: .8vw; border-radius: 14px; width: min(24vh, 16vw); margin: 0 auto; } .qr svg { width: 100%; height: auto; display: block; }
+  .url { font: 700 1.1em var(--mono); color: var(--acc); margin-top: .5em; word-break: break-all; }
+  .room b { font: 900 1.8em var(--mono); color: var(--text); letter-spacing: .2em; margin-left: .3em; }
+  .title { font: 600 3.2em var(--serif); color: var(--acc); line-height: 1; }
+  .settings { display: grid; grid-template-columns: auto auto; gap: .45em 1em; align-items: center; justify-content: start; margin: .7em 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--text); border-radius: 0; padding: .4em .85em; font-weight: 600; } .seg button.on { background: var(--acc); color: #2b1d00; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5em; } .chip { display: inline-flex; align-items: center; gap: .4em; padding: .35em .85em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  .chip small { color: var(--muted); }
+  .comps { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4em .9em; color: var(--muted); font-size: .9em; }
+  .rules { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8vw; align-content: start; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .8em 1em; }
+  .step .n { font: 600 1.25em var(--serif); color: var(--acc); margin-bottom: .3em; }
+  .step span { color: var(--muted); font-size: .92em; line-height: 1.4; display: block; }
+  .ex { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: .8vw; }
+  .ex div { border: 1px dashed rgba(255,209,102,.5); background: rgba(255,209,102,.06); border-radius: 12px; padding: .6em .9em; font-size: .92em; line-height: 1.4; }
+  .res { display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; height: 100%; align-content: center; }
+  .res .col { display: flex; flex-direction: column; gap: .8vh; }
+  .rank div, .ttl div, .fin div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .55em .9em; display: flex; gap: .55em; align-items: center; font-size: 1.1em; }
+  .rank, .ttl, .fin { display: flex; flex-direction: column; gap: .5vh; }
+  .ttl div { font-size: 1em; } .ttl .ic { font-size: 1.6em; }
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(5,8,12,.9); display: none; align-items: center; justify-content: center; } .modal.on { display: flex; }
+  .modal .box { background: #172033; border: 1px solid var(--line); border-radius: 20px; padding: 1.3em 1.6em; min-width: 40vw; max-width: 86vw; max-height: 84vh; overflow: auto; }
+  .prow { display: flex; align-items: center; gap: .7em; padding: .45em 0; border-bottom: 1px solid var(--line); }
+  #offline { position: fixed; inset: 0; background: rgba(5,8,12,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #26324a; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
+</style>
+<script src="/pause.js"></script>
+<script src="/rules-voice.js"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">📈 Биржа</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="moreBtn">+30 сек</button>
+    <button class="ghost" id="skipBtn">Дальше ⏭</button>
+    <button class="ghost" id="rulesBtn">❔ Правила</button>
+    <button class="ghost" id="plBtn">👥 Игроки</button>
+    <button class="ghost" id="stopBtn">⏹ Завершить</button>
+    <button class="ghost" id="sndBtn">🔊</button>
+    <button class="ghost" id="fsBtn">⛶</button>
+  </header>
+  <section id="stage"></section>
+  <div id="ticker"><span class="run" id="tickRun"></span></div>
+</div>
+<div class="modal" id="pmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">👥 Игроки</b><span class="grow"></span><button class="ghost" id="pmClose">✕</button></div><p class="muted">Если игрок ушёл, его портфель замирает и участвует в итогах.</p><div id="pmList"></div></div></div>
+<div class="modal" id="rmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">❔ Правила</b><span class="grow"></span><button class="ghost" id="rmClose">✕</button></div><div class="rules" style="grid-template-columns:1fr 1fr;margin-top:.8em" id="rmBody"></div></div></div>
+<div id="offline">Нет связи с сервером… переподключаюсь</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtP = (x) => Number(x).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtM = (x) => Math.round(x).toLocaleString('ru-RU') + ' ₽';
+const fmtC = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1).replace('.', ',') + '%';
+const cls = (x) => (x > 0.05 ? 'up' : x < -0.05 ? 'down' : 'muted');
+let S = null, off = 0, es = null, lastKey = '', sound = true;
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('birzha_tv_room') || '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  unlockAudio();
+  const r = await fetch('/birzha/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+  return !r.error;
+}
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#stopBtn').onclick = () => { if (confirm('Завершить партию и вернуться в лобби?')) act('lobby'); };
+$('#skipBtn').onclick = () => act('skip');
+$('#moreBtn').onclick = () => act('more');
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; if (!sound) try { speechSynthesis.cancel(); } catch (e) {} };
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+$('#pmClose').onclick = () => $('#pmodal').classList.remove('on');
+$('#rulesBtn').onclick = () => { $('#rmBody').innerHTML = rulesHtml(); $('#rmodal').classList.add('on'); };
+$('#rmClose').onclick = () => $('#rmodal').classList.remove('on');
+
+// ——— звук и голос ———
+let AC = null;
+function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+document.addEventListener('click', unlockAudio);
+function beep(f, d, type = 'sine', v = .14, delay = 0, f2) { if (!sound || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
+const bell = (n = 3) => { for (let i = 0; i < n; i++) { beep(1320, .5, 'sine', .12, i * .28); beep(1980, .3, 'sine', .05, i * .28); } };
+const trombone = () => { [392, 370, 349, 262].forEach((f, i) => beep(f, i === 3 ? .9 : .35, 'sawtooth', .07, i * .38, i === 3 ? 230 : 0)); };
+const alarm = () => { for (let i = 0; i < 4; i++) beep(i % 2 ? 660 : 880, .16, 'square', .06, i * .17); };
+const whoosh = () => beep(300, .5, 'triangle', .07, 0, 1200);
+let ruVoice = null;
+function pickVoice() { try { ruVoice = speechSynthesis.getVoices().find((x) => /^ru/i.test(x.lang)) || null; } catch (e) {} }
+try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+function say(t, keep) { if (!sound || !('speechSynthesis' in window)) return; try { if (!keep) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[«»]/g, '')); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {} }
+const pctWords = (x) => `${x >= 0 ? 'плюс' : 'минус'} ${Math.round(Math.abs(x))} процентов`;
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/birzha/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    const prev = S; S = d; off = S.now - Date.now();
+    if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('birzha_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/birzha/tv?room=' + roomCode); }
+    sounds(prev, S); render(prev);
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+const ST = (sid) => S.stocks.find((s) => s.id === sid) || { name: '?', emoji: '' };
+
+function sounds(a, b) {
+  if (!a) return;
+  if (a.phase === b.phase && a.day === b.day) {
+    const na = new Set(a.today.map((x) => x.text));
+    for (const x of b.today) if (!na.has(x.text) && x.kind === 'breaking') { alarm(); say('Срочная новость! ' + x.text); }
+    const ra = new Set(a.rumors.map((x) => x.t));
+    for (const x of b.rumors) if (!ra.has(x.t)) { whoosh(); say('Слух. ' + x.text, true); }
+    const fa = new Set(a.feed.map((x) => x.t));
+    for (const x of b.feed) if (!fa.has(x.t) && x.kind === 'margin') { trombone(); say(x.text.replace(/^\S+\s/, ''), true); }
+    if (b.phase === 'trade') { const l = left(b.endsAt), la = Math.max(0, Math.ceil((a.endsAt - a.now) / 1000)); if (l <= 10 && l > 0 && l !== la) beep(1000, .05, 'square', .04); }
+    return;
+  }
+  if (b.phase === 'news') { beep(523, .2, 'sine', .1); beep(784, .3, 'sine', .1, .2); say(`День ${b.day}. Утренние новости. ${b.today[0] ? b.today[0].text : ''}. Смотрите тайный инсайд на телефонах.`); }
+  if (b.phase === 'trade') { bell(3); say('Торги открыты!'); }
+  if (b.phase === 'close' && b.result) {
+    bell(1); beep(880, 1.2, 'sine', .08, .3);
+    const big = b.result.reports.slice().sort((x, y) => Math.abs(y.chg) - Math.abs(x.chg)).slice(0, 2);
+    say(`Торги закрыты! ${big.map((r) => `${ST(r.sid).name}: ${pctWords(r.chg)}`).join('. ')}.`);
+  }
+  if (b.phase === 'end' && b.winner) { [523, 659, 784, 1047].forEach((f, i) => beep(f, .35, 'triangle', .1, i * .16)); const w = b.winner.ranking[0]; say(`Биржа закрыта! Побеждает ${w ? w.name : ''} с капиталом ${w ? Math.round(w.equity / 1000) : 0} тысяч!`); }
+}
+
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="prow"><span class="dot" style="background:${p.color}"></span><b>${p.bot ? '🤖 ' : ''}${esc(p.name)}</b><span class="muted">${p.online ? 'в сети' : '<span style="color:var(--down)">нет связи</span>'}</span><span class="grow"></span><button class="red" data-rm="${p.id}">Убрать</button></div>`).join('');
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = S.players.find((x) => x.id === Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name}?`)) act('kick', { id: pl.id }); }));
+}
+function rulesHtml() {
+  const min = S ? Math.round(S.settings.trade / 60) : 3;
+  return `<div class="step"><div class="n">1 · Утренние новости ☀️</div><span>На экране — общая новость дня: «жара», «сырьё дорожает»… Она двигает сразу несколько компаний. Но новость может оказаться и уткой.</span></div>
+    <div class="step"><div class="n">2 · Тайный инсайд 🤫</div><span>Каждому на телефон приходит своя подсказка про одну компанию и её точность. Делитесь, торгуйте подсказками или врите — решать вам.</span></div>
+    <div class="step"><div class="n">3 · Торги · ${min} мин 🔔</div><span>Покупайте и продавайте. Акций нет — «📉 Шорт»: ставка на падение. Ваши сделки двигают цену. Покупка на 1% дороже продажи. В середине — ⚡ срочная новость. Можно запустить анонимный 📢 слух.</span></div>
+    <div class="step"><div class="n">4 · Закрытие 📊</div><span>Выходят отчёты — цены прыгают. За шорты берётся 1% за ночь, а если цена улетит — брокер закроет их сам 🎺. После последнего дня побеждает самый большой капитал.</span></div>`;
+}
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'birzha?r=' + S.room, S.room, !['lobby', 'end'].includes(S.phase)); };
+
+// ——— графики ———
+function spark(vals, marks, opts = {}) {
+  const W = 300, Hh = 100;
+  if (!vals || vals.length < 2) return `<svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"></svg>`;
+  let mn = Math.min(...vals), mx = Math.max(...vals);
+  if (mx - mn < mx * 0.06) { const m = (mx + mn) / 2; mn = m * 0.97; mx = m * 1.03; }
+  const x = (i) => (i / (vals.length - 1)) * (W - 6) + 3, y = (v) => Hh - 6 - ((v - mn) / (mx - mn)) * (Hh - 12);
+  const col = vals[vals.length - 1] >= vals[0] ? 'var(--up)' : 'var(--down)';
+  const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const lines = (marks || []).filter((m) => m > 0 && m < vals.length).map((m) => `<line x1="${x(m)}" x2="${x(m)}" y1="0" y2="${Hh}" stroke="rgba(255,255,255,.14)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`).join('');
+  const lx = x(vals.length - 1), ly = y(vals[vals.length - 1]);
+  return `<svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none">${lines}<polyline points="${pts} ${lx},${Hh} 3,${Hh}" fill="${col}" opacity=".08" stroke="none"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${opts.w || 2.2}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="${lx}" cy="${ly}" r="3.5" fill="${col}"/></svg>`;
+}
+
+// ——— бегущая строка ———
+let tickKey = '';
+function renderTicker() {
+  const show = S && ['news', 'trade', 'close'].includes(S.phase);
+  $('#ticker').style.display = show ? 'block' : 'none';
+  if (!show) { tickKey = ''; return; }
+  const k = JSON.stringify([S.stocks.map((s) => s.id), S.rumors.map((r) => r.t), S.today.length]);
+  if (k !== tickKey) {
+    tickKey = k;
+    const items = S.stocks.map((s) => `<span class="it" data-tk="${s.id}"></span>`).join('') + S.today.map((n) => `<span class="it">${n.kind === 'breaking' ? '⚡ ' : '☀️ '}${esc(n.text)}</span>`).join('') + S.rumors.map((r) => `<span class="it rm">📢 ${esc(r.text)}</span>`).join('');
+    $('#tickRun').innerHTML = items;
+  }
+  document.querySelectorAll('[data-tk]').forEach((el) => { const s = ST(el.dataset.tk); el.innerHTML = `${s.emoji} ${esc(s.name)} <b>${fmtP(s.price)}</b> <span class="${cls(s.chg)}">${s.chg >= 0 ? '▲' : '▼'} ${fmtC(s.chg)}</span>`; });
+}
+
+const cache = {};
+function setHTML(id, h) { const el = document.getElementById(id); if (!el) return; if (cache[id] === h && el.dataset.v === '1') return; cache[id] = h; el.innerHTML = h; el.dataset.v = '1'; }
+
+function render(prev) {
+  if (!S) return; RulesVoice.tv(S, 'birzha'); PauseUI.tv(S, act); cornerQR();
+  $('#hdr').textContent = S.day ? `день ${S.day} из ${S.settings.days}` : '';
+  $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  const playing = !['lobby', 'end'].includes(S.phase);
+  for (const id of ['stopBtn', 'plBtn', 'rulesBtn', 'skipBtn']) $('#' + id).style.display = playing ? '' : 'none';
+  $('#moreBtn').style.display = ['trade', 'news'].includes(S.phase) ? '' : 'none';
+  renderPm(); renderTicker();
+  const key = JSON.stringify([S.phase, S.day, S.stocks.map((s) => s.id), S.phase === 'lobby' ? [S.players, S.settings, S.info && S.info.urls] : 0, S.winner && S.winner.ranking, S.room]);
+  if (key !== lastKey) { lastKey = key; for (const k in cache) delete cache[k]; build(); }
+  if (playing) update(prev);
+  tick();
+}
+
+function build() {
+  const el = $('#stage'), st = S.settings;
+  if (S.phase === 'lobby') {
+    const base = (S.info && S.info.urls[0]) || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + 'birzha?r=' + S.room;
+    const seg = (k, vals, labels) => `<span class="seg">${vals.map((v, i) => `<button class="${st[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${labels[i]}</button>`).join('')}</span>`;
+    const n = S.players.length, mins = Math.round(st.days * (st.trade + 30) / 60);
+    el.innerHTML = `<div class="lobby">
+      <div class="qrbox"><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room muted">код <b>${esc(S.room)}</b></div></div>
+      <div><div class="title">Биржа</div>
+        <div class="muted" style="font-size:1.15em;margin:.3em 0 .7em">Торгуйте акциями вымышленных компаний: новости, тайные инсайды, слухи и шорты. У каждого ${fmtM(S.start)} — к концу их нужно приумножить. От 2 до 12 участников, ~${mins} минут.</div>
+        <div class="chips">${S.players.map((p) => `<span class="chip" style="${p.online ? '' : 'opacity:.45'}">${p.bot ? '🤖' : ''}<span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.bot ? ` <small>${esc(p.about)}</small>` : ''} <span style="opacity:.5;cursor:pointer" data-kick="${p.id}">✕</span></span>`).join('') || '<span class="muted">Ждём игроков…</span>'}</div>
+        <div class="settings"><span>Торговых дней</span>${seg('days', [3, 5, 7], ['3', '5', '7'])}<span>Торги</span>${seg('trade', [120, 180, 240], ['2 мин', '3 мин', '4 мин'])}<span>Компаний в партии</span>${seg('stocks', [4, 5, 6, 7], ['4', '5', '6', '7'])}<span>Анонимные слухи</span>${seg('rumors', [true, false], ['включены', 'выключены'])}</div>
+        <button id="startBtn" ${n < 2 ? 'disabled' : ''}>Начать игру${n < 2 ? ` (ещё ${2 - n})` : ''}</button> <button class="ghost" id="botBtn">🤖 Добавить бота</button> <span class="muted">боты торгуют вместе с вами и двигают цены</span></div>
+      <div class="comps">В каждой партии — случайные компании из ${S.companies.length}: ${S.companies.map((c) => `<span>${c.emoji} ${esc(c.name)}</span>`).join('')}</div>
+      <div class="rules">${rulesHtml()}<div class="ex">
+        <div><b>Пример 1 · покупка.</b> Инсайд: «отчёт Пельменей будет хорошим». Купили по 100 ₽, на закрытии +15% — продали по 115 ₽. Прибыль!</div>
+        <div><b>Пример 2 · шорт 📉.</b> Слышали, что РосНадо провалится? «Шорт» по 20 ₽, цена упала до 12 ₽ — «Откупить». Заработали на падении.</div>
+        <div><b>Пример 3 · толпа.</b> Все кинулись покупать МегаФен — цена выросла ещё до отчёта. Кто купил последним, тот переплатил: ажиотаж к закрытию наполовину сдувается.</div></div></div></div>`;
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = url; }
+    el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { let v = b.dataset.val; v = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v; act('settings', { value: { [b.dataset.set]: v } }); }));
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
+    $('#startBtn').onclick = () => act('start');
+    $('#botBtn').onclick = () => act('addBot');
+    return;
+  }
+  if (S.phase === 'end') {
+    const w = S.winner;
+    const first = (sid) => (S.hist[sid] || [0])[0];
+    el.innerHTML = `<div class="res">
+      <div class="col"><div class="title" style="font-size:2.6em">👑 ${esc(w.ranking[0] ? w.ranking[0].name : '')}</div><div class="muted" style="font-size:1.2em">Биржа закрыта. Все позиции закрыты по последним ценам.</div>
+        <div class="rank">${w.ranking.map((x, i) => `<div><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><span class="dot" style="background:${x.color}"></span>${x.bot ? '🤖 ' : ''}${esc(x.name)}<span class="grow"></span><b style="font-family:var(--mono)">${fmtM(x.equity)}</b><span class="${cls(x.pct)}" style="font-family:var(--mono);min-width:5em;text-align:right">${fmtC(x.pct)}</span></div>`).join('')}</div>
+        <div style="display:flex;gap:1em;margin-top:1vh"><button id="again">Ещё партия</button><button class="ghost" id="toLobby">В лобби</button></div></div>
+      <div class="col"><h3 style="font:600 1.4em var(--serif);color:var(--acc);margin:0">🏆 Титулы</h3><div class="ttl">${w.titles.map((t) => `<div><span class="ic">${t.icon}</span><span><b>${esc(t.title)}</b> — <span class="dot" style="background:${t.color}"></span> ${esc(t.name)}<br><span class="muted">${esc(t.why)}</span></span></div>`).join('')}</div>
+        <h3 style="font:600 1.4em var(--serif);color:var(--acc);margin:.6em 0 0">📊 Компании за игру</h3><div class="fin">${S.stocks.map((s) => { const c = (s.price / first(s.id) - 1) * 100; return `<div><span style="font-size:1.3em">${s.emoji}</span>${esc(s.name)}<span class="grow"></span><span style="width:7em;height:1.6em">${spark(S.hist[s.id], [], { w: 1.6 })}</span><b class="${cls(c)}" style="font-family:var(--mono);min-width:5em;text-align:right">${fmtC(c)}</b></div>`; }).join('')}</div></div></div>`;
+    $('#again').onclick = () => act('start'); $('#toLobby').onclick = () => act('lobby');
+    return;
+  }
+  const n = S.stocks.length, cols = n <= 4 ? 2 : n <= 6 ? 3 : 4;
+  el.innerHTML = `<div class="play">
+    <div class="board" id="board" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${Math.ceil(n / cols)},minmax(0,1fr))">
+      ${S.stocks.map((s) => `<div class="stk" id="c-${s.id}"><div class="top"><span class="em">${s.emoji}</span>${esc(s.name)}</div><div class="trait">${esc(s.trait)}</div>
+        <div class="pr"><span class="p" id="p-${s.id}"></span><span class="c" id="ch-${s.id}"></span></div><div class="chart" id="g-${s.id}"></div><div class="rep" id="r-${s.id}"></div></div>`).join('')}
+      <div id="banner"></div></div>
+    <div class="panel"><div class="phase"><div class="t" id="phT"></div><div class="d" id="phD"></div></div><div class="count" id="cnt"></div>
+      <div id="sideA" class="items"></div><div id="sideB" class="items"></div><div id="sideC" class="items"></div></div></div>`;
+}
+
+const flashT = {};
+function update(prev) {
+  const ph = S.phase;
+  const titles = { news: ['☀️ Утро', 'Читайте новость и смотрите тайный инсайд на телефонах. Торги вот-вот откроются.'], trade: ['🔔 Торги', 'Покупайте, продавайте, ставьте на падение. Сделки двигают цену!'], close: ['📊 Закрытие', 'Вышли отчёты компаний — цены прыгнули.'] };
+  setHTML('phT', titles[ph][0]); setHTML('phD', titles[ph][1]);
+  for (const s of S.stocks) {
+    setHTML('p-' + s.id, fmtP(s.price));
+    const ch = document.getElementById('ch-' + s.id); if (ch) { ch.textContent = (s.chg >= 0 ? '▲ ' : '▼ ') + fmtC(s.chg); ch.className = 'c ' + cls(s.chg); }
+    setHTML('g-' + s.id, spark(S.hist[s.id], S.dayIdx));
+    const rep = document.getElementById('r-' + s.id);
+    if (rep) {
+      const on = ph === 'close' && s.report;
+      rep.classList.toggle('on', !!on);
+      setHTML('r-' + s.id, on ? `<b class="${cls(s.report.chg)}">${fmtC(s.report.chg)}</b><span>${s.report.story ? '📰 ' : ''}${esc(s.report.text)}</span>` : '');
+    }
+    // вспышка при заметном движении
+    const ps = prev && prev.stocks && prev.stocks.find((x) => x.id === s.id);
+    const card = document.getElementById('c-' + s.id);
+    if (ps && card && ph === 'trade' && Math.abs(s.price / ps.price - 1) > 0.012) {
+      card.classList.remove('flashUp', 'flashDown'); card.classList.add(s.price > ps.price ? 'flashUp' : 'flashDown');
+      clearTimeout(flashT[s.id]); flashT[s.id] = setTimeout(() => card.classList.remove('flashUp', 'flashDown'), 1200);
+    }
+  }
+  setHTML('banner', ph === 'news' ? `<div class="banner"><div class="k">☀️ День ${S.day} из ${S.settings.days} · утренние новости</div><div class="h">${esc(S.today[0] ? S.today[0].text : '')}</div><div class="s">Каждому на телефон пришёл тайный инсайд 🤫<br>Правда это или утка — узнаем на закрытии.</div></div>` : '');
+  const news = `<h3>📰 Новости дня</h3>${S.today.map((n) => `<div class="${n.kind === 'breaking' ? 'brk new' : ''}">${n.kind === 'breaking' ? `⚡ СРОЧНО: ${esc(n.text)} <span class="${cls(n.chg)}">${fmtC(n.chg)}</span>` : `☀️ ${esc(n.text)}`}</div>`).join('')}`;
+  const rum = S.settings.rumors ? `<h3>📢 Слухи</h3>${S.rumors.length ? S.rumors.slice().reverse().map((r, i) => `<div class="rum ${i === 0 ? 'new' : ''}">${esc(r.text)}</div>`).join('') : '<div class="muted">Пока тихо. Слух можно запустить с телефона — анонимно.</div>'}` : '';
+  const tapeIcon = { buy: '🟢 покупка', sell: '🔴 продажа', short: '📉 шорт', cover: '↩ откуп' };
+  const tape = `<h3>💼 Крупные сделки</h3>${S.tape.length ? S.tape.slice(-5).reverse().map((t) => `<div>${tapeIcon[t.kind]} ${ST(t.sid).emoji} ${esc(ST(t.sid).name)} · ~${t.k} тыс.</div>`).join('') : '<div class="muted">Кто-то затаился…</div>'}`;
+  const places = (title) => {
+    if (!S.ranks) return '';
+    return `<h3>${title}</h3>${S.ranks.map((id, i) => { const p = P(id), was = S.prevRanks ? S.prevRanks.indexOf(id) : -1, mv = was < 0 ? '' : was > i ? '<span class="up">▲</span>' : was < i ? '<span class="down">▼</span>' : '<span class="muted">·</span>'; return `<div class="place">${i + 1}. <span class="dot" style="background:${p.color}"></span>${p.bot ? '🤖 ' : ''}${esc(p.name)}<span class="mv">${mv}</span></div>`; }).join('')}<div class="muted" style="font-size:.85em">Суммы — секрет до конца игры 🤐</div>`;
+  };
+  if (ph === 'close' && S.result) {
+    const r = S.result;
+    setHTML('sideA', `<h3>☀️ Утренняя новость</h3><div>«${esc(r.morning)}» — ${r.truth ? '<b class="up">подтвердилась ✅</b>' : '<b class="down">оказалась уткой 🦆</b>'}</div>${r.margins.length ? `<div class="brk">🎺 Брокер закрыл шорты: ${r.margins.map((id) => esc(P(id).name)).join(', ')}</div>` : ''}${r.fees ? `<div class="muted">Плата за шорты за ночь: ${fmtM(r.fees)}</div>` : ''}`);
+    setHTML('sideB', places(`🏁 Места после дня ${r.day}`));
+    setHTML('sideC', '');
+  } else {
+    setHTML('sideA', news);
+    setHTML('sideB', ph === 'trade' ? rum : places('🏁 Места'));
+    setHTML('sideC', ph === 'trade' ? tape : '');
+  }
+}
+function tick() { const c = $('#cnt'); if (!c || !S) return; if (!['news', 'trade', 'close'].includes(S.phase)) { c.textContent = ''; return; } const l = left(S.endsAt); c.textContent = '⏱ ' + (S.phase === 'trade' ? Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0') : l); c.classList.toggle('low', S.phase === 'trade' && l <= 10); }
+setInterval(tick, 250);
+</script>
+</body>
+</html>

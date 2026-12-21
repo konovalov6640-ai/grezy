@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<title>Биржа</title>
+<style>
+  :root { --bg: #0b1220; --panel: rgba(255,255,255,.06); --line: rgba(255,255,255,.14); --text: #eef2f8; --muted: #8e9bb0; --acc: #ffd166; --up: #2ee59d; --down: #ff5c7a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 80% -10%, #16324a 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.1em; background: var(--acc); color: #2b1d00; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button.buy { background: var(--up); color: #032d1c; } button.sell { background: var(--down); color: #fff; }
+  button:disabled { opacity: .4; }
+  input[type=text], textarea { width: 100%; font: inherit; font-size: 1.05em; padding: .75em .9em; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  textarea { resize: none; height: 4.2em; }
+  .muted { color: var(--muted); } .center { text-align: center; } .up { color: var(--up); } .down { color: var(--down); }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(11,18,32,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #clock { font: 800 1.15em var(--mono); } #clock.low { color: var(--down); }
+  #stat { font: 700 .95em var(--mono); }
+  #app, #rumorBox { padding: 0 10px; max-width: 680px; margin: 0 auto; }
+  #app { padding-top: 10px; } #rumorBox { padding-bottom: calc(env(safe-area-inset-bottom) + 110px); }
+  h2 { margin: .3em 0 .3em; font: 600 1.45em var(--serif); }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 600 2.6em var(--serif); color: var(--acc); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .9em 1em; margin: .6em 0; }
+  .tip { border-color: rgba(255,209,102,.55); background: rgba(255,209,102,.08); }
+  .tip .big { font-size: 1.12em; font-weight: 700; line-height: 1.35; margin: .3em 0; }
+  .hint { font-size: .9em; color: var(--muted); margin: .3em 0; line-height: 1.4; }
+  .pf { display: grid; grid-template-columns: 1fr 1fr; gap: .3em .8em; font-size: .92em; }
+  .pf b { font-family: var(--mono); }
+  .eq { font: 800 1.8em var(--mono); }
+  .row { display: flex; align-items: center; gap: .55em; padding: .7em .2em; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:last-child { border-bottom: 0; } .row.sel { background: rgba(255,255,255,.05); border-radius: 12px; }
+  .row .em { font-size: 1.6em; } .row .nm { font-weight: 700; line-height: 1.2; } .row .ps { font-size: .82em; color: var(--muted); }
+  .row .rt { margin-left: auto; text-align: right; } .row .pr { font: 800 1.1em var(--mono); } .row .ch { font: 700 .85em var(--mono); }
+  .tp { padding: .6em .3em .9em; border-bottom: 1px solid var(--line); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: .5em 0; }
+  .seg button { flex: 1; background: transparent; color: var(--text); border-radius: 0; padding: .6em .2em; font-weight: 700; font-size: .95em; } .seg button.on { background: var(--acc); color: #2b1d00; }
+  .acts { display: flex; gap: 8px; } .acts button { flex: 1; padding: .85em .3em; font-size: 1.05em; }
+  .rep { display: flex; gap: .5em; padding: .45em 0; border-bottom: 1px solid var(--line); font-size: .95em; align-items: baseline; }
+  .rep b { font-family: var(--mono); min-width: 4.4em; text-align: right; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(11,18,32,.97) 30%); }
+  .bottom button { flex: 1; font-size: 1.1em; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4em; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: .9em; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); background: #26324a; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+  .rules li { margin: .25em 0; line-height: 1.4; }
+  details summary { cursor: pointer; color: var(--muted); font-size: .9em; margin-top: .4em; }
+</style>
+<script src="/pause.js"></script>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span class="stat" id="stat"></span><span class="grow"></span><span id="clock"></span></div>
+<div id="app"></div>
+<div id="rumorBox"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script src="/rejoin.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtP = (x) => Number(x).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtM = (x) => (x < 0 ? '−' : '') + Math.abs(Math.round(x)).toLocaleString('ru-RU') + ' ₽';
+const fmtD = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(Math.round(x)).toLocaleString('ru-RU') + ' ₽';
+const fmtC = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1).replace('.', ',') + '%';
+const cls = (x) => (x > 0.05 ? 'up' : x < -0.05 ? 'down' : 'muted');
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('birzha_room') || '';
+const KEY = () => 'birzha_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('birzha_room', urlRoom); history.replaceState(null, '', '/birzha'); }
+let S = null, es = null, off = 0, lastKey = '', sel = null, amt = 20000, busy = false;
+try { amt = JSON.parse(localStorage.getItem('birzha_amt')) || 20000; } catch (e) {}
+const AMTS = [5000, 20000, 50000, 'max'];
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function vib(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/birzha/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return null; } return r; }
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom(''); $('#rumorBox').innerHTML = '';
+  $('#app').innerHTML = `<div class="hero"><div class="logo">📈 Биржа</div><div class="muted">новости · инсайды · шорты · слухи</div></div><div id="rejoinBox"></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('birzha_name') || localStorage.getItem('dip_name') || '')}">
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Войти в игру</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/birzha/api', room, toast, onToken: (t, r) => { room = r; localStorage.setItem('birzha_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые игроки смогут войти в следующей партии.'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/birzha/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
+    room = r.room; localStorage.setItem('birzha_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('birzha_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/birzha/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('birzha_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (prev && prev.phase !== S.phase) { if (S.phase === 'news') vib([40, 40, 40]); if (S.phase === 'trade') vib([80, 50, 80]); if (S.phase === 'close') vib(120); }
+    if (prev && prev.phase === 'trade' && S.phase === 'trade' && prev.day === S.day && S.today.length > prev.today.length) { vib([60, 30, 60]); toast('⚡ Срочная новость — смотрите на экран!'); }
+    if (prev && S.feed.some((f) => f.kind === 'margin' && f.text.endsWith(': ' + S.me.name) && !prev.feed.some((g) => g.t === f.t))) { vib([200, 100, 200]); toast('🎺 Брокер закрыл ваши шорты!'); }
+    render(); PauseUI.phone(S);
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+const ST = (sid) => S.stocks.find((s) => s.id === sid) || { name: '?', emoji: '', price: 0 };
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+const posOf = (sid) => (S.me.pos && S.me.pos[sid]) || 0;
+
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  renderRumor();
+  const key = JSON.stringify([S.phase, S.day, S.stocks.map((s) => s.id), sel, amt, sel ? Math.sign(posOf(sel)) : 0, me.inGame, me.tips && me.tips.length, S.phase === 'lobby' ? S.players.map((p) => p.name) : 0, S.winner && S.winner.ranking, S.result && S.result.day]);
+  if (key !== lastKey) { lastKey = key; build(); }
+  update(); tick();
+}
+
+function tipHtml(t, big) {
+  const s = ST(t.sid);
+  return `<div class="${big ? 'big' : ''}">${s.emoji} ${esc(t.text)}</div><div class="hint">Точность источника: ~${t.acc}%${big ? ' · подсказка видна только вам' : ` · день ${t.day}`}</div>`;
+}
+function build() {
+  const me = S.me, app = $('#app');
+  setBottom('');
+  if (S.phase === 'lobby') {
+    $('#stat').textContent = '';
+    app.innerHTML = `<h2>Вы в игре!</h2><p class="muted">Ждём остальных: от 2 до 12 участников (можно с ботами).</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip">${p.bot ? '🤖' : ''}<span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <div class="card rules"><b>Коротко о правилах</b><ol style="padding-left:1.2em;margin:.4em 0">
+        <li>У вас ${fmtM(S.start)}. Цель — к концу игры иметь больше всех.</li>
+        <li><b>Утро:</b> на экране новость дня, а вам на телефон — тайный инсайд с точностью. Можно делиться, а можно и соврать.</li>
+        <li><b>Торги:</b> покупайте и продавайте. Нет акций — кнопка «📉 Шорт»: ставка на падение. Сделки двигают цену, покупка на 1% дороже продажи.</li>
+        <li><b>Слухи:</b> два раза за игру можно анонимно запустить слух в бегущую строку.</li>
+        <li><b>Закрытие:</b> выходят отчёты, цены прыгают. За шорты — 1% за ночь, а если цена улетит, брокер закроет их сам 🎺.</li></ol></div>
+      <button class="ghost" id="leave">Выйти</button>`;
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    setBottom(`<button id="start" ${S.players.length < 2 ? 'disabled' : ''}>Начать игру</button>`); $('#start').onclick = () => act('start');
+    return;
+  }
+  if (!me.inGame) { $('#stat').textContent = ''; app.innerHTML = '<h2>Партия идёт</h2><p class="muted">Вы не участвуете в этой партии — дождитесь следующей.</p>'; return; }
+  if (S.phase === 'end') {
+    const w = S.winner || { ranking: [], titles: [], winners: [] };
+    const mine = w.ranking.find((x) => x.id === me.id) || { equity: 0, pct: 0 };
+    const place = w.ranking.findIndex((x) => x.id === me.id) + 1;
+    const myT = w.titles.filter((t) => t.id === me.id);
+    app.innerHTML = `<h2>${w.winners.includes(me.id) ? '👑 Вы победили!' : `Игра окончена · ${place}-е место`}</h2>
+      <div class="card"><div class="muted">Ваш капитал</div><div class="eq">${fmtM(mine.equity)}</div><div class="${cls(mine.pct)}" style="font:700 1.1em var(--mono)">${fmtC(mine.pct)}</div>${myT.map((t) => `<div style="margin-top:.4em">${t.icon} <b>${esc(t.title)}</b> <span class="muted">— ${esc(t.why)}</span></div>`).join('')}</div>
+      <div class="card">${w.ranking.map((x, i) => `<div style="display:flex;gap:.5em;margin:.35em 0;${x.id === me.id ? 'font-weight:800' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><span class="dot" style="background:${x.color}"></span>${x.bot ? '🤖 ' : ''}${esc(x.name)}<span style="flex:1"></span><span style="font-family:var(--mono)">${fmtM(x.equity)}</span></div>`).join('')}</div>
+      <div class="card"><b>🏆 Титулы</b>${w.titles.map((t) => `<div style="margin:.35em 0">${t.icon} <b>${esc(t.title)}</b>: ${esc(t.name)} <span class="muted">— ${esc(t.why)}</span></div>`).join('')}</div>`;
+    if (me.isAdmin) { setBottom('<button id="again">Ещё партия</button>'); $('#again').onclick = () => act('start'); }
+    return;
+  }
+  if (S.phase === 'close' && S.result) {
+    const r = S.result, d = r.dayDelta[me.id] || 0;
+    app.innerHTML = `<h2>Итоги дня ${r.day}</h2>
+      <div class="card"><div class="muted">Ваш капитал</div><div class="eq" id="eqV"></div><div class="${cls(d)}" style="font:700 1.1em var(--mono)">${fmtD(d)} за день</div><div style="margin-top:.4em">🏁 Вы на <b>${me.place}-м месте</b> из ${me.of}</div>${r.margins.includes(me.id) ? '<div class="down" style="margin-top:.3em">🎺 Брокер принудительно закрыл ваши шорты</div>' : ''}</div>
+      <div class="card"><b>📊 Отчёты компаний</b>${r.reports.map((x) => { const s = ST(x.sid), q = posOf(x.sid); return `<div class="rep"><span>${s.emoji}</span><span style="flex:1">${esc(s.name)}<br><span class="muted" style="font-size:.88em">${esc(x.text)}${q ? ` · у вас ${q > 0 ? q + ' шт.' : '📉 ' + -q + ' шт.'}` : ''}</span></span><b class="${cls(x.chg)}">${fmtC(x.chg)}</b></div>`; }).join('')}
+        <div class="hint">Утренняя новость «${esc(r.morning)}» — ${r.truth ? 'подтвердилась ✅' : 'оказалась уткой 🦆'}</div></div>`;
+    return;
+  }
+  // news / trade
+  const tip = (me.tips || []).find((t) => t.day === S.day);
+  const old = (me.tips || []).filter((t) => t.day !== S.day);
+  const trading = S.phase === 'trade';
+  app.innerHTML = `<div class="card tip"><b>🤫 Ваш инсайд</b>${tip ? tipHtml(tip, true) : '<div class="hint">Подсказки пока нет</div>'}${old.length ? `<details><summary>Прошлые подсказки (${old.length})</summary>${old.map((t) => tipHtml(t)).join('')}</details>` : ''}</div>
+    ${!trading ? `<div class="card"><b>☀️ День ${S.day}: ${esc(S.today[0] ? S.today[0].text : '')}</b><div class="hint">Торги откроются через <span id="openIn"></span> сек. Подумайте, кого затронет новость.</div></div>` : ''}
+    <div class="card"><div style="display:flex;align-items:baseline;gap:.6em"><div><div class="muted" style="font-size:.85em">Капитал</div><div class="eq" id="eqV"></div></div><span class="grow"></span><div id="dayV" style="font:700 1em var(--mono)"></div></div>
+      <div class="pf" style="margin-top:.4em"><span class="muted">Деньги</span><b id="cashV"></b><span class="muted">Свободно для сделок</span><b id="freeV"></b><span class="muted">В акциях</span><b id="longV"></b><span class="muted">В шортах 📉</span><b id="shortV"></b></div></div>
+    <div class="card" style="padding:.4em .7em"><div class="hint" style="margin:.3em .2em">${trading ? 'Нажмите на компанию, чтобы купить или продать.' : 'Цены на сейчас. Торговать можно будет после звонка 🔔'}</div>
+      ${S.stocks.map((s) => `<div class="row ${sel === s.id ? 'sel' : ''}" data-s="${s.id}"><span class="em">${s.emoji}</span><span><div class="nm">${esc(s.name)}</div><div class="ps" id="ps-${s.id}"></div></span><span class="rt"><div class="pr" id="pr-${s.id}"></div><div class="ch" id="ch-${s.id}"></div></span></div>${sel === s.id ? tradePanel(s) : ''}`).join('')}</div>`;
+  app.querySelectorAll('[data-s]').forEach((el) => (el.onclick = () => { sel = sel === el.dataset.s ? null : el.dataset.s; vib(10); render(); }));
+  app.querySelectorAll('[data-amt]').forEach((b) => (b.onclick = () => { const v = b.dataset.amt; amt = v === 'max' ? 'max' : Number(v); try { localStorage.setItem('birzha_amt', JSON.stringify(amt)); } catch (e) {} render(); }));
+  const bb = $('#buyBtn'), sb = $('#sellBtn');
+  if (bb) bb.onclick = () => doTrade('buy');
+  if (sb) sb.onclick = () => doTrade('sell');
+}
+function tradePanel(s) {
+  const q = posOf(s.id), trading = S.phase === 'trade';
+  const buyL = q < 0 ? '↩ Откупить' : '🟢 Купить', sellL = q > 0 ? '🔴 Продать' : '📉 Шорт';
+  return `<div class="tp"><div class="hint" id="tpInfo"></div>
+    <div class="seg">${AMTS.map((a) => `<button class="${amt === a ? 'on' : ''}" data-amt="${a}">${a === 'max' ? 'Макс' : (a / 1000) + ' тыс'}</button>`).join('')}</div>
+    <div class="acts"><button class="buy" id="buyBtn" ${trading ? '' : 'disabled'}>${buyL}</button><button class="sell" id="sellBtn" ${trading ? '' : 'disabled'}>${sellL}</button></div>
+    <div class="hint">${q > 0 ? '«Продать» — только то, что есть. Чтобы поставить на падение, сначала продайте всё.' : q < 0 ? '«Откупить» закрывает шорт: прибыль, если цена ниже, чем при открытии. Шорт стоит 1% за ночь.' : '«Шорт» — продаёте акции в долг. Цена упадёт — откупите дешевле и заработаете.'}</div></div>`;
+}
+async function doTrade(side) {
+  if (busy || !sel) return;
+  busy = true;
+  const s = ST(sel), before = posOf(sel);
+  const r = await act('trade', { stock: sel, side, amount: amt });
+  busy = false;
+  if (!r) return;
+  vib(20);
+  const qn = r.qty || 0;
+  const word = side === 'buy' ? (before < 0 ? 'Откуплено' : 'Куплено') : (before > 0 ? 'Продано' : 'Шорт открыт:');
+  toast(`✅ ${word} ${qn} шт. «${s.name}»`);
+}
+function update() {
+  const me = S.me;
+  if (!me.inGame || !me.cash && me.cash !== 0) { return; }
+  $('#stat').textContent = fmtM(me.equity);
+  const set = (id, t, c) => { const el = document.getElementById(id); if (!el) return; el.textContent = t; if (c !== undefined) el.className = c; };
+  set('eqV', fmtM(me.equity));
+  const dd = me.equity - me.dayStart;
+  set('dayV', fmtD(dd) + ' сегодня', cls(dd));
+  set('cashV', fmtM(me.cash)); set('freeV', fmtM(me.free)); set('longV', fmtM(me.longVal)); set('shortV', fmtM(me.shortVal));
+  set('openIn', left(S.endsAt));
+  for (const s of S.stocks) {
+    set('pr-' + s.id, fmtP(s.price));
+    set('ch-' + s.id, (s.chg >= 0 ? '▲ ' : '▼ ') + fmtC(s.chg), 'ch ' + cls(s.chg));
+    const q = posOf(s.id);
+    set('ps-' + s.id, q ? (q > 0 ? `у вас ${q} шт. · ${fmtM(q * s.price)}` : `📉 шорт ${-q} шт. · ${fmtM(-q * s.price)}`) : s.trait);
+  }
+  if (sel) {
+    const s = ST(sel), q = posOf(sel), avg = me.avg && me.avg[sel];
+    let pl = '';
+    if (q && avg) { const v = q > 0 ? (s.price - avg) * q : (avg - s.price) * -q; pl = ` · <span class="${cls(v)}">${fmtD(v)}</span>`; }
+    const el = document.getElementById('tpInfo');
+    if (el) el.innerHTML = `Купить по <b>${fmtP(s.price * 1.01)}</b> · продать по <b>${fmtP(s.price * 0.99)}</b>${q ? `<br>У вас: ${q > 0 ? q + ' шт.' : '📉 шорт ' + -q + ' шт.'}, средняя цена ${fmtP(avg || 0)}${pl}` : ''}`;
+  }
+}
+
+// ——— слухи ———
+let rumKey = '';
+function renderRumor() {
+  const box = $('#rumorBox'), me = S.me;
+  const show = me.inGame && S.settings.rumors && ['news', 'trade'].includes(S.phase);
+  if (!show) { if (box.innerHTML) box.innerHTML = ''; rumKey = ''; return; }
+  if (!$('#rumText')) {
+    box.innerHTML = `<div class="card"><b>📢 Анонимный слух</b><div class="hint">Появится в бегущей строке на экране без подписи. Правда или нет — решать вам. <span id="rumLeft"></span></div>
+      <textarea id="rumText" maxlength="90" placeholder="Например: «Говорят, РосМорс купит иностранный фонд»"></textarea><div style="height:6px"></div><button id="rumSend" style="width:100%">📢 Запустить слух</button><div id="rumList"></div></div>`;
+    $('#rumSend').onclick = async () => {
+      const t = $('#rumText').value.trim(); if (!t) return toast('Напишите слух');
+      if (await act('rumor', { text: t })) { $('#rumText').value = ''; toast('Слух запущен 🤫'); vib(30); }
+    };
+  }
+  const k = JSON.stringify([me.rumorsLeft, S.rumors.map((r) => r.t)]);
+  if (k === rumKey) return;
+  rumKey = k;
+  $('#rumLeft').textContent = `Осталось: ${me.rumorsLeft} из 2.`;
+  $('#rumSend').disabled = !me.rumorsLeft;
+  $('#rumList').innerHTML = S.rumors.length ? `<div class="hint" style="margin-top:.6em">Слухи сегодня:</div>${S.rumors.slice().reverse().map((r) => `<div class="hint" style="color:var(--text)">📢 ${esc(r.text)}</div>`).join('')}` : '';
+}
+function tick() {
+  const c = $('#clock'); if (!c || !S) return;
+  if (S.endsAt && ['news', 'trade', 'close'].includes(S.phase)) { const l = left(S.endsAt); c.textContent = '⏱ ' + (S.phase === 'trade' ? Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0') : l); c.classList.toggle('low', S.phase === 'trade' && l <= 10); } else c.textContent = '';
+  const o = document.getElementById('openIn'); if (o) o.textContent = left(S.endsAt);
+}
+setInterval(tick, 250);
+connect();
+</script>
+</body>
+</html>
