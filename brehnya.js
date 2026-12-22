@@ -77,7 +77,45 @@ function later(R, ms, fn) {
 }
 
 // ——— сравнение ответов ———
-const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[«»"'`.,!?;:()\-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+// ——— числа словами → цифрами: «сорок две минуты» → «42 минуты» ———
+const NUMW = {};
+const addN = (v, ...forms) => { for (const f of forms) NUMW[f] = v; };
+addN(0, 'ноль', 'нуль', 'ноля', 'нуля');
+addN(1, 'один'); // «одна», «одного» не трогаем: «ни одного», «одна из»
+addN(2, 'два', 'две', 'двух', 'двум', 'двумя');
+addN(3, 'три', 'трех', 'трем', 'тремя');
+addN(4, 'четыре', 'четырех', 'четырем', 'четырьмя');
+addN(5, 'пять', 'пяти', 'пятью'); addN(6, 'шесть', 'шести', 'шестью'); addN(7, 'семь', 'семи', 'семью');
+addN(8, 'восемь', 'восьми', 'восемью'); addN(9, 'девять', 'девяти', 'девятью'); addN(10, 'десять', 'десяти', 'десятью');
+['одиннадцат', 'двенадцат', 'тринадцат', 'четырнадцат', 'пятнадцат', 'шестнадцат', 'семнадцат', 'восемнадцат', 'девятнадцат'].forEach((b, i) => addN(11 + i, b + 'ь', b + 'и', b + 'ью'));
+addN(20, 'двадцать', 'двадцати', 'двадцатью'); addN(30, 'тридцать', 'тридцати', 'тридцатью'); addN(40, 'сорок', 'сорока');
+addN(50, 'пятьдесят', 'пятидесяти'); addN(60, 'шестьдесят', 'шестидесяти'); addN(70, 'семьдесят', 'семидесяти');
+addN(80, 'восемьдесят', 'восьмидесяти'); addN(90, 'девяносто', 'девяноста');
+addN(100, 'сто', 'ста'); addN(200, 'двести', 'двухсот', 'двумстам'); addN(300, 'триста', 'трехсот', 'тремстам'); addN(400, 'четыреста', 'четырехсот');
+addN(500, 'пятьсот', 'пятисот'); addN(600, 'шестьсот', 'шестисот'); addN(700, 'семьсот', 'семисот'); addN(800, 'восемьсот', 'восьмисот'); addN(900, 'девятьсот', 'девятисот');
+const MULT = { тысяча: 1e3, тысячи: 1e3, тысяч: 1e3, тысячу: 1e3, тысячей: 1e3, миллион: 1e6, миллиона: 1e6, миллионов: 1e6 };
+function toDigits(s) {
+  const parts = String(s).split(/(\s+)/);
+  const out = [];
+  let run = null; // { total, cur, ws }
+  const flush = () => { if (run) { out.push(String(run.total + run.cur)); if (run.ws) out.push(run.ws); run = null; } };
+  for (const w of parts) {
+    if (/^\s+$/.test(w)) { if (run) run.ws = w; else out.push(w); continue; }
+    const k = w.replace(/ё/g, 'е');
+    if (k in NUMW) {
+      if (run && run.ws === undefined) { flush(); }
+      if (run) { run.ws = undefined; } else run = { total: 0, cur: 0 };
+      run.cur += NUMW[k];
+    } else if (k in MULT && run) {
+      run.ws = undefined; run.total += (run.cur || 1) * MULT[k]; run.cur = 0;
+    } else { flush(); out.push(w); }
+  }
+  flush();
+  return out.join('');
+}
+// как вариант показывается всем: строчными буквами, числа — цифрами
+const display = (s) => toDigits(String(s || '').toLowerCase().replace(/\s+/g, ' ').trim());
+const norm = (s) => display(s).replace(/ё/g, 'е').replace(/[«»"'`.,!?;:()\-–—]/g, ' ').replace(/\s+/g, ' ').trim();
 function isTruth(q, text) {
   const n = norm(text);
   if (!n) return false;
@@ -119,7 +157,7 @@ function submit(R, p, text) {
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (!norm(text)) throw new Error('Напишите ответ');
   if (isTruth(R.q, text)) { p.stats.oops++; throw new Error('Ой, это правда! 🤭 Придумайте брехню'); }
-  R.subs[p.id] = text;
+  R.subs[p.id] = display(text);
   checkWrite(R);
 }
 function checkWrite(R) {
@@ -134,13 +172,13 @@ function startChoose(R) {
     groups.get(k).authors.push(Number(pid));
   }
   const opts = [...groups.values()].map((g) => ({ text: g.text, authors: g.authors, truth: false, house: false }));
-  opts.push({ text: R.q.a, authors: [], truth: true, house: false });
+  opts.push({ text: display(R.q.a), authors: [], truth: true, house: false });
   // брехня ведущего: за тех, кто не написал, и чтобы вариантов было не меньше 4
   const target = Math.max(4, inGame(R).length + 1);
   for (const l of shuffle(R.q.lies.slice())) {
     if (opts.length >= target) break;
     if (opts.some((o) => norm(o.text) === norm(l))) continue;
-    opts.push({ text: l, authors: [], truth: false, house: true });
+    opts.push({ text: display(l), authors: [], truth: false, house: true });
   }
   R.options = shuffle(opts).map((o, i) => ({ ...o, id: i + 1 }));
   phase(R, 'choose', T.choose + (R.options.length > 7 ? 10 : 0), () => startReveal(R));
@@ -215,7 +253,7 @@ function botWrite(R, b) {
   if (R.phase !== 'write' || R.subs[b.id]) return;
   const taken = new Set(Object.values(R.subs).map(norm));
   const free = R.q.lies.filter((l) => !taken.has(norm(l)));
-  R.subs[b.id] = free.length ? pick(free) : pick(R.q.lies) + '?';
+  R.subs[b.id] = display(free.length ? pick(free) : pick(R.q.lies) + '?');
   checkWrite(R);
 }
 function botChoose(R, b) {
@@ -238,7 +276,7 @@ function baseState(R) {
     options: R.phase === 'choose' ? R.options.map((o) => ({ id: o.id, text: o.text })) : [],
     winner: R.winner || null, step: T.step, truthStep: T.truth,
   };
-  if (R.phase === 'reveal' || R.phase === 'scores') { s.reveal = R.reveal; s.delta = R.delta; s.answer = R.q.a; s.unpicked = R.unpicked; }
+  if (R.phase === 'reveal' || R.phase === 'scores') { s.reveal = R.reveal; s.delta = R.delta; s.answer = display(R.q.a); s.unpicked = R.unpicked; }
   return s;
 }
 function tvState(R) { const s = baseState(R); s.info = H.netInfo(); s.qCount = D.QUESTIONS.length; return s; }
@@ -394,4 +432,4 @@ async function handle(req, res, u) {
   return false;
 }
 
-module.exports = { init, handle, hasRoom, _isTruth: isTruth };
+module.exports = { init, handle, hasRoom, _isTruth: isTruth, _display: display };

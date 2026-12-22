@@ -151,7 +151,7 @@ function build() {
       $('#edit').onclick = () => { editing = true; lastKey = ''; render(); };
       return;
     }
-    app.innerHTML = `<div class="card">${head}</div><div class="card"><input type="text" id="lieInput" maxlength="40" placeholder="Ваша брехня" autocomplete="off" enterkeyhint="send" value="${esc(me.sub)}">
+    app.innerHTML = `<div class="card">${head}</div><div class="card"><input type="text" id="lieInput" maxlength="40" placeholder="ваша брехня" autocomplete="off" autocapitalize="none" autocorrect="off" style="text-transform:lowercase" enterkeyhint="send" value="${esc(me.sub)}">
       <div class="hint">Пишите коротко и правдоподобно — так, будто это и есть ответ. Случайно напишете правду — игра подскажет 🤭</div></div>`;
     setBottom('<button id="send">🤥 Отправить брехню</button>');
     const send = async () => { const t = $('#lieInput').value.trim(); if (!t) return toast('Напишите брехню'); if (await act('submit', { text: t })) { editing = false; vib(20); lastKey = ''; } };
