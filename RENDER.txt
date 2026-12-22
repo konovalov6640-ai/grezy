@@ -40,7 +40,7 @@
 -------------
 • На ноутбуке откройте  https://ВАШ-АДРЕС.onrender.com
   и выберите игру: «Грёзы», «Глубина», «Знаток» или «Испорченный телефон»
-  (или сразу /tv, /sub/tv, /quiz/tv, /draw/tv, /art/tv, /bunker/tv, /dip/tv, /birzha/tv, /brehnya/tv, /agent/tv, /whois/tv, /croc/tv).
+  (или сразу /tv, /sub/tv, /quiz/tv, /draw/tv, /art/tv, /bunker/tv, /dip/tv, /birzha/tv, /brehnya/tv, /agent/tv, /whois/tv, /croc/tv, /opros/tv).
   Нажмите «На весь экран» и выведите на ТВ (HDMI / трансляция вкладки).
 • Игроки сканируют QR‑код. Или открывают адрес вручную и вводят
   код комнаты из 4 букв в поле «Я игрок» — сайт сам поймёт,

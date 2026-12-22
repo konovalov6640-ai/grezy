@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Опрос показал — главный экран</title>
+<script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
+<style>
+  :root { --bg: #071433; --panel: rgba(255,255,255,.06); --line: rgba(255,255,255,.14); --text: #f2f5ff; --muted: #9fb0d6; --acc: #ffcc33; --tile: #0f2a6b; --tileOn: #1f4fc4; --red: #ff4747; --ok: #3ddc84;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(1100px 700px at 50% -20%, #1b3f9e 0%, transparent 65%), radial-gradient(800px 500px at 50% 120%, #3a1a5e 0%, transparent 60%), var(--bg); color: var(--text); font-family: var(--sans); font-size: clamp(12px, 1vw, 24px); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: .65em 1.1em; background: var(--acc); color: #2a1c00; font-weight: 800; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.red { background: var(--red); color: #fff; } button:disabled { opacity: .4; }
+  .muted { color: var(--muted); } .dot { display: inline-block; width: .85em; height: .85em; border-radius: 50%; vertical-align: -.08em; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 1.2vh 1.4vw; gap: 1vh; }
+  header { display: flex; align-items: center; gap: 1em; } header button { padding: .4em .8em; font-size: .85em; }
+  .logo { font: 700 1.7em var(--serif); color: var(--acc); } .grow { flex: 1; } .tag { color: var(--muted); font-family: var(--mono); }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  .chip { display: inline-flex; align-items: center; gap: .4em; padding: .3em .8em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  .chip.done { border-color: var(--ok); background: rgba(61,220,132,.12); }
+  .chips { display: flex; flex-wrap: wrap; gap: .45em; justify-content: center; }
+  .center { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; text-align: center; padding: 0 4vw; }
+  .big { font: 700 3.6em/1.15 var(--serif); } .sub { font-size: 1.35em; color: var(--muted); max-width: 46em; line-height: 1.4; }
+  .count { font: 800 2.6em var(--mono); } .count.low { color: var(--red); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .4 } }
+  .game { display: grid; grid-template-columns: 15% minmax(0, 1fr) 15%; gap: 1.5vw; height: 100%; }
+  .team { align-self: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1vh; border-radius: 20px; border: 3px solid transparent; padding: 1vh .5vw; text-align: center; }
+  .team.on { border-color: var(--tc); box-shadow: 0 0 40px color-mix(in srgb, var(--tc) 35%, transparent); }
+  .team .em { font-size: 3em; } .team .nm { font: 700 1.5em var(--serif); color: var(--tc); }
+  .team .sc { font: 800 3.4em var(--mono); } .team .mem { font-size: .9em; color: var(--muted); }
+  .boardwrap { display: flex; flex-direction: column; align-items: center; gap: 1.2vh; min-height: 0; justify-content: center; }
+  .rname { font: 600 1.3em var(--serif); color: var(--acc); }
+  .question { font: 700 2.4em/1.2 var(--serif); text-align: center; max-width: 30em; }
+  .bankrow { display: flex; align-items: center; gap: 2vw; }
+  .bank { background: #000a; border: 3px solid var(--acc); border-radius: 14px; padding: .2em .9em; font: 800 2.6em var(--mono); color: var(--acc); min-width: 3.5em; text-align: center; }
+  .strikes { display: flex; gap: .3em; } .strikes span { font: 900 2.6em var(--sans); color: rgba(255,255,255,.12); } .strikes span.on { color: var(--red); text-shadow: 0 0 20px rgba(255,71,71,.7); }
+  .board { display: grid; grid-template-columns: 1fr 1fr; gap: .7vw; width: 100%; max-width: 64em; }
+  .row { perspective: 800px; height: 4.2vh; min-height: 3em; }
+  .row .in { position: relative; width: 100%; height: 100%; transition: transform .6s; transform-style: preserve-3d; }
+  .row.open .in { transform: rotateX(180deg); }
+  .row .f, .row .b { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 12px; display: flex; align-items: center; padding: 0 1em; font-size: 1.45em; font-weight: 800; border: 2px solid rgba(255,255,255,.18); }
+  .row .f { background: linear-gradient(180deg, #16388a, var(--tile)); justify-content: center; }
+  .row .f i { font-style: normal; display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--acc); color: #2a1c00; }
+  .row .b { background: linear-gradient(180deg, #2c63e6, var(--tileOn)); transform: rotateX(180deg); gap: .5em; text-transform: uppercase; letter-spacing: .02em; }
+  .row .b .p { margin-left: auto; background: #0008; border-radius: 8px; padding: .05em .45em; font-family: var(--mono); color: var(--acc); }
+  .row.missed .b { background: linear-gradient(180deg, #3a4560, #252d40); color: #c9d2e6; }
+  .status { font-size: 1.5em; text-align: center; } .status b { color: var(--acc); }
+  .miss { font: 800 1.4em var(--sans); color: var(--red); }
+  .xbig { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 30vh var(--sans); color: var(--red); text-shadow: 0 0 60px rgba(255,71,71,.8); pointer-events: none; animation: xpop .9s ease-out forwards; z-index: 9; }
+  @keyframes xpop { 0% { transform: scale(.3); opacity: 0; } 25% { transform: scale(1.1); opacity: 1; } 75% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+  .vs { display: flex; align-items: center; gap: 2vw; font: 700 2.6em var(--serif); } .vs .x { color: var(--acc); font-size: .7em; }
+  .bigt { border-collapse: collapse; font-size: 1.4em; } .bigt td { padding: .35em .8em; border-bottom: 1px solid var(--line); } .bigt td.p { font-family: var(--mono); color: var(--acc); text-align: right; min-width: 3em; }
+  .bigt td.q { color: var(--muted); max-width: 18em; }
+  .lobby { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 1.4vh 3vw; height: 100%; }
+  .qrbox { text-align: center; } .qr { background: #fff; padding: .8vw; border-radius: 14px; width: min(24vh, 15vw); margin: 0 auto; } .qr svg { width: 100%; height: auto; display: block; }
+  .url { font: 700 1.1em var(--mono); color: var(--acc); margin-top: .5em; word-break: break-all; }
+  .room b { font: 900 1.8em var(--mono); color: var(--text); letter-spacing: .2em; margin-left: .3em; }
+  .title { font: 700 3.2em var(--serif); color: var(--acc); line-height: 1; }
+  .tcols { display: flex; gap: 1vw; margin: .6em 0; }
+  .tcol { flex: 1; background: var(--panel); border: 2px solid var(--tc); border-radius: 14px; padding: .5em .8em; } .tcol h4 { margin: 0 0 .4em; font-size: 1.15em; } .tcol .chips { justify-content: flex-start; }
+  .settings { display: grid; grid-template-columns: auto 1fr; gap: .45em 1em; align-items: center; margin: .5em 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--text); border-radius: 0; padding: .35em .8em; font-weight: 600; } .seg button.on { background: var(--acc); color: #2a1c00; }
+  .rules { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8vw; align-content: start; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .7em .9em; }
+  .step .n { font: 600 1.2em var(--serif); color: var(--acc); margin-bottom: .3em; }
+  .step span { color: var(--muted); font-size: .9em; line-height: 1.4; display: block; }
+  .res { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5vw; height: 100%; align-content: center; }
+  .res .col { display: flex; flex-direction: column; gap: 1vh; }
+  .ttl div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .55em .9em; display: flex; gap: .7em; align-items: center; margin-bottom: .5vh; font-size: 1.1em; }
+  .ttl .ic { font-size: 1.7em; }
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(3,8,20,.9); display: none; align-items: center; justify-content: center; } .modal.on { display: flex; }
+  .modal .box { background: #13224a; border: 1px solid var(--line); border-radius: 20px; padding: 1.3em 1.6em; min-width: 40vw; max-width: 86vw; max-height: 84vh; overflow: auto; }
+  .prow { display: flex; align-items: center; gap: .7em; padding: .45em 0; border-bottom: 1px solid var(--line); }
+  #offline { position: fixed; inset: 0; background: rgba(3,8,20,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #22335e; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
+</style>
+<script src="/pause.js"></script>
+<script src="/rules-voice.js"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">📊 Опрос показал</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="moreBtn">+30 сек</button>
+    <button class="ghost" id="skipBtn">Дальше ⏭</button>
+    <button class="ghost" id="rulesBtn">❔ Правила</button>
+    <button class="ghost" id="plBtn">👥 Игроки</button>
+    <button class="ghost" id="stopBtn">⏹ Завершить</button>
+    <button class="ghost" id="sndBtn">🔊</button>
+    <button class="ghost" id="fsBtn">⛶</button>
+  </header>
+  <section id="stage"></section>
+</div>
+<div class="modal" id="pmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">👥 Игроки</b><span class="grow"></span><button class="ghost" id="pmClose">✕</button></div><div id="pmList"></div></div></div>
+<div class="modal" id="rmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">❔ Правила</b><span class="grow"></span><button class="ghost" id="rmClose">✕</button></div><div class="rules" style="grid-template-columns:1fr 1fr;margin-top:.8em" id="rmBody"></div></div></div>
+<div id="offline">Нет связи с сервером… переподключаюсь</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, prevS = null, off = 0, es = null, lastKey = '', sound = true, spoken = '';
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('opros_tv_room') || '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  unlockAudio();
+  const r = await fetch('/opros/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+  return !r.error;
+}
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#stopBtn').onclick = () => { if (confirm('Завершить партию и вернуться в лобби?')) act('lobby'); };
+$('#skipBtn').onclick = () => act('skip');
+$('#moreBtn').onclick = () => act('more');
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; if (!sound) try { speechSynthesis.cancel(); } catch (e) {} };
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+$('#pmClose').onclick = () => $('#pmodal').classList.remove('on');
+$('#rulesBtn').onclick = () => { $('#rmBody').innerHTML = rulesHtml(); $('#rmodal').classList.add('on'); };
+$('#rmClose').onclick = () => $('#rmodal').classList.remove('on');
+let AC = null;
+function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+document.addEventListener('click', unlockAudio);
+function beep(f, d, type = 'sine', v = .14, delay = 0, f2) { if (!sound || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
+const ding = () => { beep(1047, .2, 'triangle', .14); beep(1568, .4, 'triangle', .12, .12); };
+const wrong = () => { beep(140, .7, 'square', .09); beep(110, .7, 'sawtooth', .07); };
+const buzzSnd = () => beep(880, .15, 'square', .08);
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .3, 'triangle', .1, i * .13));
+let ruVoice = null;
+function pickVoice() { try { ruVoice = speechSynthesis.getVoices().find((x) => /^ru/i.test(x.lang)) || null; } catch (e) {} }
+try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+function say(t) { if (!sound || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[«»]/g, '')); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {} }
+function once(key, fn) { if (spoken === key) return; spoken = key; fn(); }
+const plural = (n, a, b, c) => { const m = n % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/opros/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    prevS = S; S = JSON.parse(e.data); off = S.now - Date.now();
+    if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('opros_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/opros/tv?room=' + roomCode); }
+    effects(); render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+const TM = (t) => S.teams[t] || { name: '?', emoji: '', color: '#999' };
+
+function effects() {
+  const a = prevS, b = S; if (!a || !b.board || !a.board || a.ri !== b.ri) return;
+  const oa = a.board.rows.filter((r) => r.open).length, ob = b.board.rows.filter((r) => r.open).length;
+  if (ob > oa && b.phase !== 'reveal') {
+    ding();
+    const nr = b.board.rows.find((r, i) => r.open && !a.board.rows[i].open);
+    if (nr) setTimeout(() => say(`Опрос показал: ${nr.text}! ${nr.base}`), 300);
+  }
+  if (b.strikes > a.strikes || (b.lastMiss && (!a.lastMiss || a.lastMiss.text !== b.lastMiss.text || a.answerer !== b.answerer) && ob === oa && b.phase !== 'reveal')) {
+    wrong();
+    const st = $('#stage'); if (st) { const x = document.createElement('div'); x.className = 'xbig'; x.textContent = '✕'; st.appendChild(x); setTimeout(() => x.remove(), 950); }
+  }
+  if (a.face && b.face && a.face.step === 'buzz' && b.face.step === 'ans1') buzzSnd();
+}
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="prow"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span class="muted">${p.host ? '🎤 ведущий' : TM(p.team).emoji + ' ' + esc(TM(p.team).name)} · ${p.online ? 'в сети' : '<span style="color:var(--red)">нет связи</span>'}</span><span class="grow"></span><button class="red" data-rm="${p.id}">Убрать</button></div>`).join('');
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = S.players.find((x) => x.id === Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name}?`)) act('kick', { id: pl.id }); }));
+}
+function rulesHtml() {
+  return `<div class="step"><div class="n">1 · Опрос 📋</div><span>Каждый тайно отвечает на телефоне на несколько вопросов: «Что берут с собой на дачу?». Из ответов компании получается табло. (Или играем по готовым опросам.)</span></div>
+    <div class="step"><div class="n">2 · Розыгрыш 🔔</div><span>От каждой команды по игроку. Кто первым нажмёт «Знаю!», тот отвечает. Чей ответ выше на табло — та команда и играет раунд.</span></div>
+    <div class="step"><div class="n">3 · Ход и перехват ✕</div><span>Команда по очереди называет ответы. Три ошибки ✕✕✕ — и соперники могут перехватить весь банк одним ответом.</span></div>
+    <div class="step"><div class="n">4 · Раунды 🏆</div><span>Простая, двойная (×2), тройная (×3) и игра наоборот — там ценятся самые редкие ответы. Победителям — Большая игра: двое за 5 вопросов должны набрать 200 очков.</span></div>`;
+}
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'opros?r=' + S.room, S.room, !['lobby', 'end'].includes(S.phase)); };
+
+function render() {
+  if (!S) return; RulesVoice.tv(S, 'opros'); PauseUI.tv(S, act); cornerQR();
+  const playing = !['lobby', 'end'].includes(S.phase);
+  $('#hdr').textContent = S.round && playing ? `раунд ${S.ri + 1} из ${S.roundsTotal}` : '';
+  $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  for (const id of ['stopBtn', 'plBtn', 'rulesBtn', 'skipBtn']) $('#' + id).style.display = playing ? '' : 'none';
+  $('#moreBtn').style.display = ['survey', 'merge', 'big1', 'big2'].includes(S.phase) ? '' : 'none';
+  renderPm();
+  const key = JSON.stringify([S.phase, S.ri, S.phase === 'lobby' ? [S.players, S.settings, S.info && S.info.urls] : S.players.map((p) => [p.id, p.surveyDone]), S.board, S.face, S.bank, S.strikes, S.control, S.answerer, S.lastMiss, S.scores, S.big && S.big.done, S.big && S.big.total, S.winner && S.winner.scores, S.room]);
+  if (key !== lastKey) { lastKey = key; build(); }
+  if (S.phase === 'bigReveal') bigStep();
+  tick();
+}
+function teamBox(t) {
+  const T = TM(t), on = S.control === t && ['play', 'steal'].includes(S.phase) ? (S.phase === 'steal' ? false : true) : (S.phase === 'steal' && S.control === 1 - t);
+  return `<div class="team ${on ? 'on' : ''}" style="--tc:${T.color}"><div class="em">${T.emoji}</div><div class="nm">${esc(T.name)}</div><div class="sc">${S.scores[t]}</div><div class="mem">${S.players.filter((p) => p.team === t && p.inGame && !p.host).map((p) => esc(p.name)).join('<br>')}</div></div>`;
+}
+function boardHtml() {
+  const B = S.board; if (!B) return '';
+  const n = B.rows.length;
+  const order = [];
+  const half = Math.ceil(n / 2);
+  for (let i = 0; i < half; i++) { order.push(i); if (i + half < n) order.push(i + half); }
+  return `<div class="board">${order.map((i) => { const r = B.rows[i]; const shown = r.text !== undefined; return `<div class="row ${shown ? 'open' : ''} ${shown && !r.open ? 'missed' : ''}" data-i="${i}"><div class="in"><div class="f"><i>${i + 1}</i></div><div class="b">${shown ? `<span>${esc(r.text)}</span><span class="p">${r.pts}</span>` : ''}</div></div></div>`; }).join('')}</div>`;
+}
+function build() {
+  const el = $('#stage'), st = S.settings;
+  if (S.phase === 'lobby') {
+    const base = (S.info && S.info.urls[0]) || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + 'opros?r=' + S.room;
+    const seg = (k, vals, labels) => `<span class="seg">${vals.map((v, i) => `<button class="${st[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${labels[i]}</button>`).join('')}</span>`;
+    const host = S.players.find((p) => p.host);
+    const np = S.players.filter((p) => !p.host).length;
+    el.innerHTML = `<div class="lobby">
+      <div class="qrbox"><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room muted">код <b>${esc(S.room)}</b></div></div>
+      <div><div class="title">Опрос показал</div>
+        <div class="muted" style="font-size:1.1em;margin:.3em 0">Две команды угадывают самые популярные ответы — а отвечала на вопросы сама компания! От 4 до 16 игроков, 25–35 минут.</div>
+        <div class="tcols">${[0, 1].map((t) => `<div class="tcol" style="--tc:${TM(t).color}"><h4>${TM(t).emoji} ${esc(TM(t).name)}</h4><div class="chips">${S.players.filter((p) => !p.host && p.team === t).map((p) => `<span class="chip" style="${p.online ? '' : 'opacity:.45'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <span style="opacity:.5;cursor:pointer" data-kick="${p.id}">✕</span></span>`).join('') || '<span class="muted">пусто</span>'}</div></div>`).join('')}</div>
+        <div style="font-size:1.1em;margin:.3em 0">🎤 Ведущий: ${host ? `<b>${esc(host.name)}</b> — видит все ответы и отмечает, что угадано` : '<span class="muted">нет — игроки печатают ответы, игра проверяет сама. Стать ведущим можно на телефоне.</span>'}</div>
+        <div class="settings"><span>Вопросы</span>${seg('source', ['our', 'ready'], ['📋 наш опрос', '📚 готовые опросы'])}
+          <span>Ответов в опросе</span>${seg('slots', [1, 2, 3], ['по 1', 'по 2', 'по 3'])}
+          <span>Большая игра</span><span>${seg('big', [true, false], ['да', 'нет'])} <button class="ghost" id="shuf" style="padding:.35em .8em;margin-left:1em">🔀 Перемешать команды</button></span></div>
+        <button id="startBtn" ${np < 4 ? 'disabled' : ''}>Начать игру${np < 4 ? ` (ещё ${4 - np})` : ''}</button></div>
+      <div class="rules">${rulesHtml()}</div></div>`;
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = url; }
+    el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { let v = b.dataset.val; v = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v; act('settings', { value: { [b.dataset.set]: v } }); }));
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
+    $('#shuf').onclick = () => act('shuffle');
+    $('#startBtn').onclick = () => act('start');
+    return;
+  }
+  if (S.phase === 'survey') {
+    el.innerHTML = `<div class="center"><div class="big">📋 Опрос компании</div><div class="sub">Ответьте на телефоне на ${S.surveyQs.length} ${plural(S.surveyQs.length, 'вопрос', 'вопроса', 'вопросов')} — коротко, первое, что приходит в голову. Ответы тайные: потом команды будут угадывать, что ответило большинство!</div><div class="count" id="cnt"></div>
+      <div class="chips">${S.players.filter((p) => p.inGame && !p.host).map((p) => `<span class="chip ${p.surveyDone ? 'done' : ''}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.surveyDone ? ' ✓' : ''}</span>`).join('')}</div></div>`;
+    once('survey', () => say('Опрос компании! Ответьте на вопросы на телефоне. Коротко — первое, что приходит в голову.'));
+    return;
+  }
+  if (S.phase === 'merge') {
+    el.innerHTML = `<div class="center"><div class="big">🧮 Подсчёт голосов…</div><div class="sub">Ведущий объединяет похожие ответы («шашлык» и «мясо на мангале»), чтобы табло было честным.</div><div class="count" id="cnt"></div></div>`;
+    return;
+  }
+  if (S.phase === 'bigIntro' || S.phase === 'big1' || S.phase === 'big2') {
+    const b = S.big, T = TM(b.team), p1 = P(b.pl[0]), p2 = P(b.pl[1]);
+    if (S.phase === 'bigIntro') {
+      el.innerHTML = `<div class="center"><div class="big">⭐ Большая игра!</div><div class="sub">Играет команда <b style="color:${T.color}">${T.emoji} ${esc(T.name)}</b>: <b>${esc(p1.name)}</b> и <b>${esc(p2.name)}</b>. 5 вопросов, у каждого свой таймер. Вместе нужно набрать <b style="color:var(--acc)">${S.target} очков</b>. Повторять ответы партнёра нельзя!</div><div class="sub">${esc(p2.name)}, не смотрите на экран и не слушайте, пока отвечает ${esc(p1.name)} 🙈</div></div>`;
+      once('bigintro', () => { fanfare(); say(`Большая игра! Играют ${p1.name} и ${p2.name}. Нужно набрать ${S.target} очков.`); });
+    } else {
+      const k = S.phase === 'big1' ? 0 : 1, cur = k ? p2 : p1;
+      el.innerHTML = `<div class="center"><div class="rname">⭐ Большая игра</div><div class="big">Отвечает ${esc(cur.name)}</div><div class="count" id="cnt"></div><div class="sub">Отвечено: ${b.done[k]} из 5. Ответы откроются в конце.</div>
+        <table class="bigt">${b.qs.map((q, i) => `<tr><td>${i + 1}.</td><td class="q">${esc(q)}</td></tr>`).join('')}</table></div>`;
+      once('big' + k, () => say(`Отвечает ${cur.name}! Время пошло.`));
+    }
+    return;
+  }
+  if (S.phase === 'bigReveal') {
+    const b = S.big;
+    el.innerHTML = `<div class="center"><div class="rname">⭐ Большая игра — ответы</div>
+      <table class="bigt"><tr><td></td><td class="muted">${esc(P(b.pl[0]).name)}</td><td></td><td class="muted">${esc(P(b.pl[1]).name)}</td><td></td></tr>${b.qs.map((q, i) => `<tr><td class="q">${esc(q)}</td><td data-bs="${i * 2}" style="opacity:0">${esc(b.ans[0][i].text)}</td><td class="p" data-bs="${i * 2}" style="opacity:0">${b.ans[0][i].pts}</td><td data-bs="${i * 2 + 1}" style="opacity:0">${esc(b.ans[1][i].text)}</td><td class="p" data-bs="${i * 2 + 1}" style="opacity:0">${b.ans[1][i].pts}</td></tr>`).join('')}</table>
+      <div class="bank" id="bsum">0</div><div class="big" id="bres" style="opacity:0">${b.win ? '🎉 ПОБЕДА! Больше ' + S.target + ' очков!' : `Не хватило ${S.target - b.total} ${plural(S.target - b.total, 'очка', 'очков', 'очков')}…`}</div></div>`;
+    window._bigShown = -1;
+    return;
+  }
+  if (S.phase === 'end') {
+    const w = S.winner;
+    el.innerHTML = `<div class="res"><div class="col"><div class="title" style="font-size:2.8em">🏆 ${w.winners.length > 1 ? 'Ничья!' : `${TM(w.winners[0]).emoji} ${esc(TM(w.winners[0]).name)}`}</div>
+        ${[0, 1].map((t) => `<div class="team" style="--tc:${TM(t).color};flex-direction:row;justify-content:flex-start;gap:1em;border-color:${w.winners.includes(t) ? TM(t).color : 'transparent'}"><span class="em" style="font-size:2em">${TM(t).emoji}</span><span class="nm">${esc(TM(t).name)}</span><span class="sc" style="font-size:2em;margin-left:auto">${w.scores[t]}</span></div>`).join('')}
+        ${w.big ? `<div style="font-size:1.3em">⭐ Большая игра: ${TM(w.big.team).emoji} ${w.big.total} очков — ${w.big.win ? '<b style="color:var(--ok)">победа!</b>' : 'не хватило до ' + S.target}</div>` : ''}
+        <div style="display:flex;gap:1em;margin-top:1vh"><button id="again">Ещё партия</button><button class="ghost" id="toLobby">В лобби</button></div></div>
+      <div class="col"><h3 style="font:600 1.5em var(--serif);color:var(--acc);margin:0">🏅 Титулы</h3><div class="ttl">${w.titles.map((t) => `<div><span class="ic">${t.icon}</span><span><b>${esc(t.title)}</b> — <span class="dot" style="background:${P(t.id).color}"></span> ${esc(P(t.id).name)}<br><span class="muted">${esc(t.why)}</span></span></div>`).join('') || '<div class="muted">Без титулов</div>'}</div></div></div>`;
+    $('#again').onclick = () => act('start'); $('#toLobby').onclick = () => act('lobby');
+    once('end', () => { fanfare(); say(w.winners.length > 1 ? 'Ничья!' : `Побеждает команда ${TM(w.winners[0]).name}!`); });
+    return;
+  }
+  // intro / face / play / steal / reveal
+  const R = S.round || {};
+  let status = '';
+  if (S.phase === 'intro') status = `<div class="vs">${S.face ? '' : ''}</div>`;
+  if (S.phase === 'face' && S.face) {
+    const a = P(S.face.pl[0]), b = P(S.face.pl[1]);
+    if (S.face.step === 'buzz') status = `<div class="vs"><span style="color:${TM(0).color}">${esc(a.name)}</span><span class="x">🆚</span><span style="color:${TM(1).color}">${esc(b.name)}</span></div><div class="status">Розыгрыш! Кто первым нажмёт <b>«Знаю!»</b> на телефоне?</div>`;
+    else status = `<div class="status">Отвечает <b>${esc(P(S.answerer).name)}</b>${S.hostId ? ' — вслух!' : ' — пишет на телефоне'}</div>`;
+  }
+  if (S.phase === 'play') status = `<div class="status">Играет ${TM(S.control).emoji} <b style="color:${TM(S.control).color}">${esc(TM(S.control).name)}</b> · отвечает <b>${esc(P(S.answerer).name)}</b>${S.hostId ? '' : ' (пишет на телефоне)'}</div>`;
+  if (S.phase === 'steal') status = `<div class="status" style="font-size:1.8em">🔥 Перехват! ${TM(1 - S.control).emoji} <b style="color:${TM(1 - S.control).color}">${esc(TM(1 - S.control).name)}</b> совещаются — отвечает <b>${esc(P(S.answerer).name)}</b></div>`;
+  if (S.phase === 'reveal' && S.roundWin) status = `<div class="status" style="font-size:1.8em">${S.roundWin.stolen ? '🔥 Перехват удался! ' : ''}Банк <b>${S.roundWin.bank}</b> → ${TM(S.roundWin.team).emoji} <b style="color:${TM(S.roundWin.team).color}">${esc(TM(S.roundWin.team).name)}</b></div>`;
+  const lm = S.lastMiss, miss = lm && lm.by && ['face', 'play', 'steal', 'reveal'].includes(S.phase) ? `<div class="miss">✕ ${esc(P(lm.by).name)}${lm.text && lm.text !== '—' ? `: «${esc(lm.text)}»` : lm.text === '—' ? ' — время вышло' : ' — мимо'}${lm.dup ? ' (уже открыто)' : ''}</div>` : '';
+  el.innerHTML = `<div class="game">${teamBox(0)}<div class="boardwrap"><div class="rname">${esc(R.name || '')}${R.mult > 1 ? ` · очки ×${R.mult}` : ''}${R.reverse ? ' · чем реже ответ, тем дороже!' : ''}</div>
+      <div class="question">${esc(S.board ? S.board.q : '')}</div>
+      <div class="bankrow"><div class="strikes">${[0, 1, 2].map((i) => `<span class="${i < S.strikes ? 'on' : ''}">✕</span>`).join('')}</div><div class="bank">${S.bank}</div><div class="count" id="cnt" style="font-size:2em;min-width:3em"></div></div>
+      ${boardHtml()}${status}${miss}</div>${teamBox(1)}</div>`;
+  if (S.phase === 'intro') once('intro' + S.ri, () => { fanfare(); say(`${R.name}${R.mult > 1 ? ', очки умножаются на ' + R.mult : ''}${R.reverse ? '. Чем реже ответ, тем больше очков!' : ''}. Вопрос: ${S.board.q}`); });
+  if (S.phase === 'face' && S.face && S.face.step === 'buzz') once('face' + S.ri, () => say(`Розыгрыш! ${P(S.face.pl[0]).name} против ${P(S.face.pl[1]).name}.`));
+  if (S.phase === 'steal') once('steal' + S.ri, () => say(`Три ошибки! Перехват — команда ${TM(1 - S.control).name}.`));
+  if (S.phase === 'reveal' && S.roundWin) once('rev' + S.ri, () => say(`Банк ${S.roundWin.bank} очков забирает команда ${TM(S.roundWin.team).name}!`));
+}
+function bigStep() {
+  const step = S.phaseLen ? Math.floor((S.phaseLen - (S.endsAt - now()) / 1000) / (S.phaseLen > 10 ? (S.phaseLen - 5) / 10 : 0.3)) : 10;
+  const b = S.big; if (!b || !b.ans) return;
+  if (step === window._bigShown) return;
+  window._bigShown = step;
+  let sum = 0;
+  for (let i = 0; i < 10; i++) { const on = i < step; document.querySelectorAll(`[data-bs="${i}"]`).forEach((c) => (c.style.opacity = on ? 1 : 0)); if (on) sum += b.ans[i % 2][Math.floor(i / 2)].pts; }
+  const s = $('#bsum'); if (s) s.textContent = sum;
+  if (step >= 1 && step <= 10) ding();
+  if (step >= 10) { const r = $('#bres'); if (r && r.style.opacity !== '1') { r.style.opacity = 1; once('bigres', () => { if (b.win) fanfare(); else wrong(); say(b.win ? 'Победа в Большой игре!' : 'Не хватило совсем чуть-чуть!'); }); } }
+}
+function tick() {
+  if (!S) return;
+  const c = $('#cnt'); if (c) { const l = left(S.endsAt); c.textContent = ['survey', 'merge', 'big1', 'big2', 'face', 'play', 'steal'].includes(S.phase) ? '⏱ ' + l : ''; c.classList.toggle('low', l <= 5 && ['face', 'play', 'steal'].includes(S.phase)); }
+  if (S.phase === 'bigReveal') bigStep();
+}
+setInterval(tick, 250);
+</script>
+</body>
+</html>
