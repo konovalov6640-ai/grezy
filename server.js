@@ -19,6 +19,8 @@ const bunkerGame = require('./bunker');
 const dip = require('./dip');
 const birzha = require('./birzha');
 const brehnya = require('./brehnya');
+const agent = require('./agent');
+const whois = require('./whois');
 
 const PORT = Number(process.env.PORT) || 8080;
 // Публичный адрес на хостинге. Render задаёт RENDER_EXTERNAL_URL сам; можно указать PUBLIC_URL вручную.
@@ -51,7 +53,7 @@ function loadCustom() {
 
 // ——— комнаты ———
 const rooms = new Map();
-const codeTaken = (c) => rooms.has(c) || sub.hasRoom(c) || quiz.hasRoom(c) || draw.hasRoom(c) || art.hasRoom(c) || bunkerGame.hasRoom(c) || dip.hasRoom(c) || birzha.hasRoom(c) || brehnya.hasRoom(c);
+const codeTaken = (c) => rooms.has(c) || sub.hasRoom(c) || quiz.hasRoom(c) || draw.hasRoom(c) || art.hasRoom(c) || bunkerGame.hasRoom(c) || dip.hasRoom(c) || birzha.hasRoom(c) || brehnya.hasRoom(c) || agent.hasRoom(c) || whois.hasRoom(c);
 let G = null; // текущая комната (Node однопоточный — выставляем перед каждой операцией)
 
 function makeCode() {
@@ -387,7 +389,7 @@ function serveStatic(res, rel) {
   });
 }
 
-for (const m of [sub, quiz, draw, art, bunkerGame, dip, birzha, brehnya]) m.init({ readBody, json, netInfo: () => netInfo(), codeTaken });
+for (const m of [sub, quiz, draw, art, bunkerGame, dip, birzha, brehnya, agent, whois]) m.init({ readBody, json, netInfo: () => netInfo(), codeTaken });
 
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -402,6 +404,8 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/dip/events') || p.startsWith('/dip/api/')) { if (await dip.handle(req, res, u)) return; }
     if (p.startsWith('/birzha/events') || p.startsWith('/birzha/api/')) { if (await birzha.handle(req, res, u)) return; }
     if (p.startsWith('/brehnya/events') || p.startsWith('/brehnya/api/')) { if (await brehnya.handle(req, res, u)) return; }
+    if (p.startsWith('/agent/events') || p.startsWith('/agent/api/')) { if (await agent.handle(req, res, u)) return; }
+    if (p.startsWith('/whois/events') || p.startsWith('/whois/api/')) { if (await whois.handle(req, res, u)) return; }
     if (req.method === 'GET' && p === '/api/which') {
       const c = normCode(u.searchParams.get('code'));
       if (rooms.has(c)) return json(res, 200, { game: 'grezy', url: '/p?r=' + c });
@@ -413,6 +417,8 @@ const server = http.createServer(async (req, res) => {
       if (dip.hasRoom(c)) return json(res, 200, { game: 'dip', url: '/dip?r=' + c });
       if (birzha.hasRoom(c)) return json(res, 200, { game: 'birzha', url: '/birzha?r=' + c });
       if (brehnya.hasRoom(c)) return json(res, 200, { game: 'brehnya', url: '/brehnya?r=' + c });
+      if (agent.hasRoom(c)) return json(res, 200, { game: 'agent', url: '/agent?r=' + c });
+      if (whois.hasRoom(c)) return json(res, 200, { game: 'whois', url: '/whois?r=' + c });
       return json(res, 404, { error: 'Комната не найдена — проверьте код на экране игры' });
     }
     if (req.method === 'GET' && p === '/ping') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end('ok'); }
@@ -492,6 +498,10 @@ const server = http.createServer(async (req, res) => {
       if (p === '/birzha/tv') return serveStatic(res, 'birzha-tv.html');
       if (p === '/brehnya' || p === '/brehnya/') return serveStatic(res, 'brehnya.html');
       if (p === '/brehnya/tv') return serveStatic(res, 'brehnya-tv.html');
+      if (p === '/agent' || p === '/agent/') return serveStatic(res, 'agent.html');
+      if (p === '/agent/tv') return serveStatic(res, 'agent-tv.html');
+      if (p === '/whois' || p === '/whois/') return serveStatic(res, 'whois.html');
+      if (p === '/whois/tv') return serveStatic(res, 'whois-tv.html');
       return serveStatic(res, p.slice(1));
     }
     res.writeHead(405); res.end();
@@ -508,7 +518,7 @@ server.on('error', (e) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   if (HOSTED) {
-    console.log(`Игры запущены на порту ${PORT}. Грёзы: ${PUBLIC_URL || ''}/tv  Глубина: ${PUBLIC_URL || ''}/sub/tv  Знаток: ${PUBLIC_URL || ''}/quiz/tv  Телефон: ${PUBLIC_URL || ''}/draw/tv  Вернисаж: ${PUBLIC_URL || ''}/art/tv  Бункер: ${PUBLIC_URL || ''}/bunker/tv  Альянсы: ${PUBLIC_URL || ''}/dip/tv  Биржа: ${PUBLIC_URL || ''}/birzha/tv  Брехня: ${PUBLIC_URL || ''}/brehnya/tv`);
+    console.log(`Игры запущены на порту ${PORT}. Грёзы: ${PUBLIC_URL || ''}/tv  Глубина: ${PUBLIC_URL || ''}/sub/tv  Знаток: ${PUBLIC_URL || ''}/quiz/tv  Телефон: ${PUBLIC_URL || ''}/draw/tv  Вернисаж: ${PUBLIC_URL || ''}/art/tv  Бункер: ${PUBLIC_URL || ''}/bunker/tv  Альянсы: ${PUBLIC_URL || ''}/dip/tv  Биржа: ${PUBLIC_URL || ''}/birzha/tv  Брехня: ${PUBLIC_URL || ''}/brehnya/tv  Тайный агент: ${PUBLIC_URL || ''}/agent/tv  Кто из нас: ${PUBLIC_URL || ''}/whois/tv`);
     return;
   }
   const info = netInfo();

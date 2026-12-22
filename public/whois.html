@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e1a1f">
+<title>Кто из нас?</title>
+<style>
+  :root { --bg: #0e1a1f; --panel: rgba(255,255,255,.07); --line: rgba(255,255,255,.15); --text: #eff7f6; --muted: #98b0ad; --acc: #4fe3c1; --pink: #ff7eb6; --gold: #ffd166;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 80% -10%, #164b48 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.1em; background: var(--acc); color: #00241c; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button:disabled { opacity: .4; }
+  input[type=text] { width: 100%; font: inherit; font-size: 1.1em; padding: .8em .9em; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  .muted { color: var(--muted); } .center { text-align: center; }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(14,26,31,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #clock { font: 800 1.15em var(--mono); } #clock.low { color: #ff5c7a; } #stat { font: 700 .95em var(--mono); }
+  #app { padding: 10px 10px calc(env(safe-area-inset-bottom) + 110px); max-width: 680px; margin: 0 auto; }
+  h2 { margin: .3em 0 .3em; font: 600 1.45em var(--serif); }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 600 2.4em var(--serif); color: var(--acc); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .9em 1em; margin: .6em 0; }
+  .q { font: 600 1.35em/1.3 var(--serif); } .lead { color: var(--muted); font-size: .95em; }
+  .hint { font-size: .9em; color: var(--muted); margin: .4em 0; line-height: 1.4; }
+  .step { font-weight: 800; margin: .8em 0 .2em; } .step .n { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--acc); color: #00241c; margin-right: .4em; font-size: .9em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .who { display: flex; align-items: center; gap: .5em; padding: .85em .8em; border-radius: 14px; background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--line); font-weight: 700; font-size: 1em; text-align: left; }
+  .who.sel { background: var(--acc); color: #00241c; border-color: var(--acc); } .who.pred.sel { background: var(--pink); border-color: var(--pink); color: #2a0016; }
+  .big { font: 800 2em var(--mono); }
+  .chips { display: flex; flex-wrap: wrap; gap: .4em; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: .9em; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(14,26,31,.97) 30%); }
+  .bottom button { flex: 1; font-size: 1.1em; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); background: #24393d; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+  .rules li { margin: .25em 0; line-height: 1.4; }
+</style>
+<script src="/pause.js"></script>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span id="stat"></span><span class="grow"></span><span id="clock"></span></div>
+<div id="app"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script src="/rejoin.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('whois_room') || '';
+const KEY = () => 'whois_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('whois_room', urlRoom); history.replaceState(null, '', '/whois'); }
+let S = null, es = null, off = 0, lastKey = '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
+function vib(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/whois/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return false; } return true; }
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom('');
+  $('#app').innerHTML = `<div class="hero"><div class="logo">👀 Кто из нас?</div><div class="muted">голосуйте за друзей · угадывайте большинство</div></div><div id="rejoinBox"></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('whois_name') || localStorage.getItem('agent_name') || '')}">
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Войти в игру</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/whois/api', room, toast, onToken: (t, r) => { room = r; localStorage.setItem('whois_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые игроки смогут войти в следующей партии.'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/whois/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
+    room = r.room; localStorage.setItem('whois_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('whois_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/whois/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('whois_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (prev && prev.phase !== S.phase && S.phase === 'vote') vib([50, 40, 50]);
+    render(); PauseUI.phone(S);
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  $('#stat').textContent = me.inGame && S.phase !== 'lobby' ? `${me.score} 🔮` : '';
+  const key = JSON.stringify([S.phase, S.qi, me.vote, me.pred, me.inGame, S.players.map((p) => p.id + p.name), S.winner && S.winner.ranking]);
+  if (key === lastKey) return tick();
+  lastKey = key; build(); tick();
+}
+function build() {
+  const me = S.me, app = $('#app');
+  setBottom('');
+  if (S.phase === 'lobby') {
+    app.innerHTML = `<h2>Вы в игре!</h2><p class="muted">Ждём остальных: от 3 до 12 игроков.</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <div class="card rules"><b>Коротко о правилах</b><ol style="padding-left:1.2em;margin:.4em 0">
+        <li>На экране: «Кто из нас скорее всего…?»</li>
+        <li>Тайно выберите, кто из компании подходит лучше всех (можно и себя).</li>
+        <li>Угадайте, кто наберёт <b>больше всех голосов</b>. Угадали — +1 🔮.</li>
+        <li>Побеждает лучший знаток компании. В конце — смешной «портрет» каждого.</li></ol></div>
+      <button class="ghost" id="leave">Выйти</button>`;
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    setBottom(`<button id="start" ${S.players.length < 3 ? 'disabled' : ''}>Начать игру</button>`); $('#start').onclick = () => act('start');
+    return;
+  }
+  if (!me.inGame) { app.innerHTML = '<h2>Партия идёт</h2><p class="muted">Вы не участвуете в этой партии — дождитесь следующей.</p>'; return; }
+  if (S.phase === 'end') {
+    const w = S.winner;
+    const mine = w.ranking.find((x) => x.id === me.id) || { wins: [], score: 0 };
+    const myS = (w.ranking.find((x) => x.id === me.id) || { score: 0 }).score; const place = w.ranking.filter((x) => x.score > myS).length + 1;
+    app.innerHTML = `<h2>${w.winners.includes(me.id) ? '👑 Вы — лучший знаток компании!' : `Игра окончена · ${place}-е место`}</h2>
+      <div class="card"><div class="muted">Угадано</div><div class="big">${mine.score} 🔮</div></div>
+      <div class="card"><b>🖼 Ваш портрет</b><div style="margin-top:.4em;line-height:1.4">${mine.wins.length ? 'По мнению компании, вы: ' + mine.wins.map(esc).join(', ') : 'Компания пока не раскусила вас 😎'}</div></div>
+      <div class="card">${w.ranking.map((x) => { const i = w.ranking.filter((y) => y.score > x.score).length; return `<div style="display:flex;gap:.5em;margin:.35em 0;${x.id === me.id ? 'font-weight:800' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><span class="dot" style="background:${x.color}"></span>${esc(x.name)}<span style="flex:1"></span><span style="font-family:var(--mono)">${x.score}</span></div>`; }).join('')}</div>`;
+    if (me.isAdmin) { setBottom('<button id="again">Ещё партия</button>'); $('#again').onclick = () => act('start'); }
+    return;
+  }
+  const head = `<div class="card"><div class="hint">Вопрос ${S.qi + 1} из ${S.total}</div><div class="lead">Кто из нас скорее всего…</div><div class="q">${esc(S.q)}?</div></div>`;
+  const ps = S.players.filter((p) => p.inGame);
+  if (S.phase === 'vote') {
+    app.innerHTML = head + `<div class="step"><span class="n">1</span>Ваш голос: кто это?</div>
+      <div class="grid">${ps.map((p) => `<button class="who ${me.vote === p.id ? 'sel' : ''}" data-v="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.id === me.id ? ' (я)' : ''}</button>`).join('')}</div>
+      <div class="step"><span class="n" style="background:var(--pink)">2</span>🔮 Кто наберёт больше всех голосов?</div>
+      <div class="grid">${ps.map((p) => `<button class="who pred ${me.pred === p.id ? 'sel' : ''}" data-p="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.id === me.id ? ' (я)' : ''}</button>`).join('')}</div>
+      <p class="hint center">${me.vote && me.pred ? '✅ Готово! Можно передумать, пока все не ответили.' : 'Нужно выбрать оба ответа.'}</p>`;
+    app.querySelectorAll('[data-v]').forEach((b) => (b.onclick = async () => { if (await act('vote', { kind: 'vote', id: Number(b.dataset.v) })) vib(15); }));
+    app.querySelectorAll('[data-p]').forEach((b) => (b.onclick = async () => { if (await act('vote', { kind: 'pred', id: Number(b.dataset.p) })) vib(15); }));
+    return;
+  }
+  if (S.phase === 'reveal' && S.res) {
+    const r = S.res, g = r.gain[me.id], mine = r.cnt[me.id] || 0;
+    app.innerHTML = head + `<div class="card center"><div class="muted">Победитель</div><div style="font:700 1.5em var(--serif);color:var(--gold)">${r.nobody ? '—' : r.tops.map((id) => esc(P(id).name)).join(', ')}</div>
+      <div style="margin-top:.5em">${g ? '🔮 Вы угадали! +1' : me.pred ? '🔮 Не угадали' : '⌛ Вы не сделали прогноз'}</div>
+      <div class="hint">За вас проголосовали: ${mine}</div></div><p class="center muted">Смотрите на экран 👀</p>`;
+  }
+}
+function tick() {
+  const c = $('#clock'); if (!c || !S) return;
+  if (S.endsAt && S.phase === 'vote') { const l = left(S.endsAt); c.textContent = '⏱ ' + l; c.classList.toggle('low', l <= 5); } else c.textContent = '';
+}
+setInterval(tick, 250);
+connect();
+</script>
+</body>
+</html>

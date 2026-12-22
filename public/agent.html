@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
+<title>Тайный агент</title>
+<style>
+  :root { --bg: #0d1117; --panel: rgba(255,255,255,.06); --line: rgba(255,255,255,.14); --text: #eef1f5; --muted: #8b96a5; --acc: #e8c547; --red: #ff4d5e; --ok: #3ddc84;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 80% -10%, #3a2f12 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.1em; background: var(--acc); color: #261e00; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button.red { background: var(--red); color: #fff; } button.ok { background: var(--ok); color: #032d17; }
+  button:disabled { opacity: .4; }
+  input[type=text] { width: 100%; font: inherit; font-size: 1.1em; padding: .8em .9em; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  .muted { color: var(--muted); } .center { text-align: center; }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(13,17,23,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #clock { font: 800 1.15em var(--mono); } #clock.low { color: var(--red); } #stat { font: 700 .95em var(--mono); }
+  #app { padding: 10px 10px calc(env(safe-area-inset-bottom) + 110px); max-width: 680px; margin: 0 auto; }
+  h2 { margin: .3em 0 .3em; font: 600 1.45em var(--serif); }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 600 2.4em var(--serif); color: var(--acc); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .9em 1em; margin: .6em 0; }
+  .secret { text-align: center; border: 2px solid var(--acc); background: rgba(232,197,71,.08); padding: 1.2em 1em; cursor: pointer; }
+  .secret.spy { border-color: var(--red); background: rgba(255,77,94,.1); }
+  .secret .em { font-size: 3em; } .secret .loc { font: 700 1.6em/1.2 var(--serif); margin: .2em 0; } .secret .role { font-size: 1.15em; }
+  .secret.hidden { border-style: dashed; color: var(--muted); }
+  .hint { font-size: .9em; color: var(--muted); margin: .4em 0; line-height: 1.4; }
+  .plist { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pl { display: flex; align-items: center; gap: .4em; padding: .6em .55em; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid var(--line); font-size: .92em; font-weight: 600; text-align: left; color: var(--text); }
+  .pl.x { opacity: .3; text-decoration: line-through; } .pl.guess { border-color: var(--red); }
+  .who { display: flex; align-items: center; gap: .5em; width: 100%; margin: .4em 0; padding: .9em 1em; border-radius: 14px; background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--line); font-weight: 700; font-size: 1.05em; }
+  .who.sel { background: var(--acc); color: #261e00; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(13,17,23,.97) 30%); }
+  .bottom button { flex: 1; font-size: 1.05em; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4em; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: .9em; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); background: #26303d; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+  .rules li { margin: .25em 0; line-height: 1.4; }
+  .big { font: 800 2em var(--mono); }
+</style>
+<script src="/pause.js"></script>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span id="stat"></span><span class="grow"></span><span id="clock"></span></div>
+<div id="app"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script src="/rejoin.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('agent_room') || '';
+const KEY = () => 'agent_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('agent_room', urlRoom); history.replaceState(null, '', '/agent'); }
+let S = null, es = null, off = 0, lastKey = '';
+let show = true, mode = '', crossed = new Set(), crossKey = '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+const mmss = (l) => Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
+function vib(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/agent/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return false; } return true; }
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom('');
+  $('#app').innerHTML = `<div class="hero"><div class="logo">🕵️ Тайный агент</div><div class="muted">расспрашивайте · вычисляйте · не выдавайте место</div></div><div id="rejoinBox"></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:12px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('agent_name') || localStorage.getItem('brehnya_name') || '')}">
+    <div style="height:12px"></div><button id="joinBtn" style="width:100%;font-size:1.15em">Войти в игру</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/agent/api', room, toast, onToken: (t, r) => { room = r; localStorage.setItem('agent_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые игроки смогут войти в следующей партии.'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/agent/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
+    room = r.room; localStorage.setItem('agent_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('agent_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/agent/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('agent_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (prev && prev.phase !== S.phase) {
+      mode = '';
+      if (S.phase === 'deal') { show = true; vib([60, 40, 60]); }
+      if (S.phase === 'play' && prev.phase === 'deal') show = false;
+      if (['vote', 'final', 'last'].includes(S.phase)) vib([100, 60, 100]);
+    }
+    const ck = S.round + ':' + (S.places || []).map((p) => p.name).join(',');
+    if (ck !== crossKey) { crossKey = ck; crossed = new Set(); }
+    render(); PauseUI.phone(S);
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+const others = () => S.players.filter((p) => p.inGame && p.id !== S.me.id);
+
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  $('#stat').textContent = me.inGame && S.phase !== 'lobby' ? `${me.score} очк.` : '';
+  const key = JSON.stringify([S.phase, S.round, show, mode, [...crossed], me.accuseLeft, me.myVote, me.myFinal, S.vote, S.lastVote, S.phase === 'lobby' ? S.players.map((p) => p.name) : S.players.map((p) => p.id), S.result && S.result.why, S.winner && S.winner.ranking]);
+  if (key === lastKey) return tick();
+  lastKey = key; build(); tick();
+}
+function secretHtml() {
+  const me = S.me;
+  if (!show) return `<div class="card secret hidden" id="sec"><div class="em">🃏</div><div class="loc">Карточка скрыта</div><div class="hint">Нажмите, чтобы посмотреть (прикройте экран от соседей)</div></div>`;
+  if (me.spy) return `<div class="card secret spy" id="sec"><div class="em">🕵️</div><div class="loc">Вы — тайный агент</div><div class="role">Место вы не знаете. Слушайте и догадывайтесь!</div><div class="hint">Нажмите, чтобы скрыть</div></div>`;
+  return `<div class="card secret" id="sec"><div class="em">${me.emoji}</div><div class="loc">${esc(me.loc)}</div><div class="role">Ваша роль: <b>${esc(me.role)}</b></div><div class="hint">Нажмите, чтобы скрыть</div></div>`;
+}
+function placesHtml(guessMode) {
+  return `<div class="card"><b>📍 Возможные места</b><div class="hint">${guessMode ? 'Нажмите на место, которое хотите назвать.' : 'Нажимайте, чтобы вычёркивать места, которые точно не подходят.'}</div>
+    <div class="plist">${S.places.map((l) => `<button class="pl ${crossed.has(l.name) && !guessMode ? 'x' : ''} ${guessMode ? 'guess' : ''}" data-pl="${esc(l.name)}">${l.emoji} ${esc(l.name)}</button>`).join('')}</div></div>`;
+}
+function bindPlaces(guessMode) {
+  document.querySelectorAll('[data-pl]').forEach((b) => (b.onclick = async () => {
+    const name = b.dataset.pl;
+    if (guessMode) { if (confirm(`Назвать место «${name}»? Если ошибётесь — проиграете раунд.`)) { if (await act('guess', { name })) vib(60); } return; }
+    if (crossed.has(name)) crossed.delete(name); else crossed.add(name);
+    vib(8); render();
+  }));
+}
+function build() {
+  const me = S.me, app = $('#app');
+  setBottom('');
+  if (S.phase === 'lobby') {
+    app.innerHTML = `<h2>Вы в игре!</h2><p class="muted">Ждём остальных: от 3 до 12 игроков.</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <div class="card rules"><b>Коротко о правилах</b><ol style="padding-left:1.2em;margin:.4em 0">
+        <li>На телефоне — место и ваша роль. У одного игрока — «Вы тайный агент»: он места не знает.</li>
+        <li>По очереди задавайте друг другу вопросы. Отвечайте так, чтобы свои поняли, а агент — нет.</li>
+        <li>Раз за раунд можно <b>обвинить</b> игрока — нужно согласие всех остальных.</li>
+        <li>Агент в любой момент может сказать «Я знаю, где мы!» и назвать место.</li>
+        <li>Время вышло — общее голосование. Пойманный агент получает последний шанс угадать место.</li></ol></div>
+      <button class="ghost" id="leave">Выйти</button>`;
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    setBottom(`<button id="start" ${S.players.length < 3 ? 'disabled' : ''}>Начать игру</button>`); $('#start').onclick = () => act('start');
+    return;
+  }
+  if (!me.inGame) { app.innerHTML = '<h2>Партия идёт</h2><p class="muted">Вы не участвуете в этой партии — дождитесь следующей.</p>'; return; }
+  if (S.phase === 'end') {
+    const w = S.winner;
+    const myS = (w.ranking.find((x) => x.id === me.id) || { score: 0 }).score; const place = w.ranking.filter((x) => x.score > myS).length + 1;
+    app.innerHTML = `<h2>${w.winners.includes(me.id) ? '👑 Вы победили!' : `Игра окончена · ${place}-е место`}</h2>
+      <div class="card">${w.ranking.map((x) => { const i = w.ranking.filter((y) => y.score > x.score).length; return `<div style="display:flex;gap:.5em;margin:.35em 0;${x.id === me.id ? 'font-weight:800' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><span class="dot" style="background:${x.color}"></span>${esc(x.name)}<span style="flex:1"></span><span style="font-family:var(--mono)">${x.score}</span></div>`; }).join('')}</div>`;
+    if (me.isAdmin) { setBottom('<button id="again">Ещё партия</button>'); $('#again').onclick = () => act('start'); }
+    return;
+  }
+  if (S.phase === 'result') {
+    const r = S.result, g = r.gain[me.id] || 0;
+    const won = (r.side === 'spy') === (r.spy === me.id);
+    app.innerHTML = `<h2>${won ? '🎉 Победа!' : '😔 Поражение'}</h2>
+      <div class="card"><div>${r.side === 'spy' ? '🕵️ Агент победил' : '🎉 Игроки победили'}</div><div style="margin-top:.3em">Агент: <b>${esc(r.spyName)}</b></div><div>Место: <b>${r.emoji} ${esc(r.loc)}</b></div>${r.guess ? `<div>Догадка агента: «${esc(r.guess)}»</div>` : ''}
+        <div class="big" style="margin-top:.4em;${g ? 'color:var(--ok)' : ''}">${g ? '+' + g : '0'}</div><div class="hint">очков за раунд · всего ${me.score}</div></div>
+      <p class="center muted">Подробности — на экране</p>`;
+    return;
+  }
+  // deal / play / vote / final / last
+  let html = secretHtml();
+  if (S.phase === 'deal') { html += '<p class="center muted">Запомните место и роль. Через несколько секунд начнутся расспросы.</p>'; }
+  if (S.phase === 'play') {
+    if (mode === 'accuse') {
+      html += `<div class="card"><b>🚨 Кого обвинить?</b><div class="hint">Обвинить можно один раз за раунд. Нужно, чтобы согласились все остальные.</div>${others().map((p) => `<button class="who" data-acc="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')}<button class="ghost" id="cancel" style="width:100%;margin-top:.4em">Отмена</button></div>`;
+    } else if (mode === 'guess') {
+      html += `<div class="card"><b>🎯 Где мы?</b><div class="hint">Назовите место. Угадаете — победа, ошибётесь — поражение.</div><button class="ghost" id="cancel" style="width:100%">Отмена</button></div>` + placesHtml(true);
+    } else {
+      html += `<div class="hint center">Первым спрашивает: <b>${esc(P(S.first).name)}</b></div>`;
+      if (S.lastVote) html += `<div class="card hint">🚨 Обвинение не прошло: ${esc(P(S.lastVote.by).name)} → ${esc(P(S.lastVote.target).name)}.</div>`;
+      html += placesHtml(false);
+    }
+  }
+  if (S.phase === 'vote' && S.vote) {
+    const v = S.vote;
+    if (v.target === me.id) html += `<div class="card center"><h2>🚨 Вас обвинили!</h2><div>${esc(P(v.by).name)} считает, что агент — вы.</div><div class="hint">Защищайтесь вслух! Остальные голосуют.</div></div>`;
+    else if (me.myVote !== undefined) html += `<div class="card center"><h2>${me.myVote ? '✅ Вы за' : '❌ Вы против'}</h2><div class="hint">${esc(P(v.by).name)} считает, что агент — ${esc(P(v.target).name)}. Ждём остальных.</div></div>`;
+    else { html += `<div class="card center"><h2>🚨 Агент — ${esc(P(v.target).name)}?</h2><div class="hint">Так считает ${esc(P(v.by).name)}. Нужно единогласное «да».</div></div>`; setBottom('<button class="ok" id="yes">Да, это агент</button><button class="red" id="no">Нет</button>'); }
+    if (me.spy && mode === 'guess') html += placesHtml(true);
+  }
+  if (S.phase === 'final') {
+    html += `<div class="card"><b>⏱ Кто агент?</b><div class="hint">${me.myFinal ? 'Голос принят — можно передумать, пока все не проголосовали.' : 'Голосуйте! Ничья — агент ускользнёт.'}</div>${others().map((p) => `<button class="who ${me.myFinal === p.id ? 'sel' : ''}" data-fin="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')}</div>`;
+  }
+  if (S.phase === 'last') {
+    if (me.spy) html += `<div class="card center"><h2>🎯 Вас поймали!</h2><div class="hint">Последний шанс: назовите место. Угадаете — победа ваша!</div></div>` + placesHtml(true);
+    else html += `<div class="card center"><h2>🎯 Агент пойман: ${esc(S.spyName)}</h2><div class="hint">Ждём его последнюю догадку…</div></div>`;
+  }
+  app.innerHTML = html;
+  $('#sec').onclick = () => { show = !show; vib(10); render(); };
+  const c = $('#cancel'); if (c) c.onclick = () => { mode = ''; render(); };
+  app.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = async () => { const p = P(Number(b.dataset.acc)); if (confirm(`Обвинить ${p.name}? Это можно сделать только раз за раунд.`)) { if (await act('accuse', { id: p.id })) { mode = ''; vib(40); } } }));
+  app.querySelectorAll('[data-fin]').forEach((b) => (b.onclick = async () => { if (await act('final', { id: Number(b.dataset.fin) })) vib(20); }));
+  const y = $('#yes'), n = $('#no');
+  if (y) y.onclick = () => act('vote', { yes: true }); if (n) n.onclick = () => act('vote', { yes: false });
+  bindPlaces(mode === 'guess' || S.phase === 'last');
+  if (S.phase === 'play' && !mode) {
+    const btns = [];
+    if (me.spy) btns.push('<button class="red" id="gBtn">🎯 Я знаю, где мы!</button>');
+    btns.push(`<button ${me.accuseLeft ? '' : 'disabled'} id="aBtn">🚨 ${me.accuseLeft ? 'Обвинить' : 'Уже обвиняли'}</button>`);
+    setBottom(btns.join(''));
+    const g = $('#gBtn'); if (g) g.onclick = () => { mode = 'guess'; render(); window.scrollTo(0, 0); };
+    $('#aBtn').onclick = () => { mode = 'accuse'; render(); };
+  }
+  if (S.phase === 'vote' && me.spy && S.vote && S.vote.target !== me.id && me.myVote !== undefined && mode !== 'guess') { setBottom('<button class="red" id="gBtn">🎯 Я знаю, где мы!</button>'); $('#gBtn').onclick = () => { mode = 'guess'; render(); }; }
+}
+function tick() {
+  const c = $('#clock'); if (!c || !S) return;
+  if (S.endsAt && ['play', 'vote', 'final', 'last', 'deal'].includes(S.phase)) { const l = left(S.endsAt); c.textContent = '⏱ ' + (S.phase === 'play' ? mmss(l) : l); c.classList.toggle('low', S.phase === 'play' ? l <= 30 : l <= 10); } else c.textContent = '';
+}
+setInterval(tick, 250);
+connect();
+</script>
+</body>
+</html>
