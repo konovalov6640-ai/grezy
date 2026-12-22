@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0c1a12">
+<title>Крокодил</title>
+<style>
+  :root { --bg: #0c1a12; --panel: rgba(255,255,255,.07); --line: rgba(255,255,255,.15); --text: #f0f7f1; --muted: #9db3a3; --acc: #7be495; --gold: #ffd166; --red: #ff5c7a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 80% -10%, #1f5a33 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.1em; background: var(--acc); color: #062312; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button.red { background: var(--red); color: #fff; } button.gray { background: rgba(255,255,255,.14); color: var(--text); }
+  button:disabled { opacity: .4; }
+  input[type=text] { width: 100%; font: inherit; font-size: 1.1em; padding: .8em .9em; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; margin-bottom: 8px; }
+  .muted { color: var(--muted); } .center { text-align: center; }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(12,26,18,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #clock { font: 800 1.15em var(--mono); } #clock.low { color: var(--red); } #stat { font-size: .95em; }
+  #app { padding: 10px 10px calc(env(safe-area-inset-bottom) + 110px); max-width: 680px; margin: 0 auto; }
+  h2 { margin: .3em 0 .3em; font: 600 1.45em var(--serif); }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 600 2.4em var(--serif); color: var(--acc); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .9em 1em; margin: .6em 0; }
+  .hint { font-size: .9em; color: var(--muted); margin: .4em 0; line-height: 1.4; }
+  .teamcard { border: 2px solid var(--tc); text-align: center; }
+  .teamcard .em { font-size: 2.6em; }
+  .word { text-align: center; padding: 1.4em .6em; border: 2px solid var(--acc); background: rgba(123,228,149,.08); border-radius: 20px; margin: .6em 0; }
+  .word.gold { border-color: var(--gold); background: rgba(255,209,102,.12); }
+  .word .w { font: 800 2.4em/1.15 var(--serif); word-break: break-word; }
+  .word .m { color: var(--muted); margin-top: .4em; font-size: .95em; }
+  .surprise { background: rgba(255,209,102,.12); border: 2px dashed var(--gold); color: var(--gold); border-radius: 12px; padding: .5em .8em; font-weight: 700; text-align: center; margin: .5em 0; }
+  .big-actions { display: flex; flex-direction: column; gap: 10px; }
+  .big-actions .got { font-size: 1.6em; padding: 1em; }
+  .canvas { background: #fff; border-radius: 16px; width: 100%; aspect-ratio: 1; touch-action: none; display: block; }
+  .drawhead { display: flex; align-items: center; gap: .5em; margin: .4em 0; }
+  .drawhead .w { font: 800 1.4em var(--serif); flex: 1; } .drawhead.gold .w { color: var(--gold); }
+  .row2 { display: flex; gap: 8px; margin-top: 8px; } .row2 button { flex: 1; }
+  .rv { display: flex; align-items: center; gap: .6em; padding: .7em .8em; border-radius: 12px; background: rgba(255,255,255,.06); margin: .35em 0; border: 1px solid var(--line); width: 100%; color: var(--text); font-weight: 700; text-align: left; }
+  .rv.struck { text-decoration: line-through; border-color: var(--red); opacity: .6; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(12,26,18,.97) 30%); }
+  .bottom button { flex: 1; font-size: 1.1em; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4em; justify-content: center; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: .9em; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); background: #24392a; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+  .rules li { margin: .25em 0; line-height: 1.4; }
+  .bigt { font: 800 3em var(--mono); text-align: center; }
+</style>
+<script src="/pause.js"></script>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span id="stat"></span><span class="grow"></span><span id="clock"></span></div>
+<div id="app"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script src="/rejoin.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('croc_room') || '';
+const KEY = () => 'croc_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('croc_room', urlRoom); history.replaceState(null, '', '/croc'); }
+let S = null, es = null, off = 0, lastKey = '', editWords = false, busy = false;
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function vib(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/croc/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return false; } return true; }
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom('');
+  $('#app').innerHTML = `<div class="hero"><div class="logo">🐊 Крокодил</div><div class="muted">объясняй · показывай · рисуй</div></div><div id="rejoinBox"></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('croc_name') || localStorage.getItem('whois_name') || '')}">
+    <button id="joinBtn" style="width:100%;font-size:1.15em;margin-top:4px">Войти в игру</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/croc/api', room, toast, onToken: (t, r) => { room = r; localStorage.setItem('croc_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые игроки смогут войти в следующей партии.'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/croc/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
+    room = r.room; localStorage.setItem('croc_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('croc_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/croc/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('croc_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (prev && prev.phase !== S.phase) { editWords = false; if (S.phase === 'ready' && S.explainer === S.me.id) vib([100, 60, 100, 60, 100]); if (S.phase === 'last' && S.explainer === S.me.id) vib([200, 80, 200]); }
+    render(); PauseUI.phone(S);
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+const TM = (t) => S.teams[t] || { name: '?', emoji: '', color: '#999' };
+const MD = (m) => S.modesInfo[m] || { name: '', icon: '', rule: '' };
+
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  $('#stat').textContent = me.team !== undefined && S.teams[me.team] ? `${TM(me.team).emoji} ${S.phase !== 'lobby' && S.scores.length ? S.scores[me.team] : ''}` : '';
+  // рисовалку не перерисовываем во время хода
+  if (S.phase === 'turn' && S.mode === 'draw' && S.explainer === me.id && $('#cv')) { updateDrawHead(); return tick(); }
+  const key = JSON.stringify([S.phase, S.roundNo, S.explainer, me.team, me.word, S.curGold, S.turnWords.length, S.disputed, editWords, me.myWords, S.settings, S.phase === 'lobby' ? S.players.map((p) => [p.name, p.team]) : 0, S.scores, S.winner && S.winner.teams]);
+  if (key === lastKey) return tick();
+  const inp = document.activeElement;
+  if (S.phase === 'words' && inp && inp.tagName === 'INPUT') return tick();
+  lastKey = key; build(); tick();
+}
+function build() {
+  const me = S.me, app = $('#app'), st = S.settings;
+  setBottom('');
+  if (S.phase === 'lobby') {
+    const t = TM(me.team);
+    app.innerHTML = `<div class="card teamcard" style="--tc:${t.color}"><div class="em">${t.emoji}</div><h2>Вы в команде «${esc(t.name)}»</h2><div class="chips">${S.players.filter((p) => p.team === me.team).map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+        <button class="ghost" id="teamBtn" style="margin-top:.7em">🔄 Сменить команду</button></div>
+      <div class="card rules"><b>Коротко о правилах</b><ol style="padding-left:1.2em;margin:.4em 0">
+        <li>${st.each ? `Каждый пишет ${st.each} своих слова в общую «шляпу».` : 'Слова — из готовой колоды.'}</li>
+        <li>Команды ходят по очереди. Объясняющий видит слово на телефоне и жмёт «✅ Угадали» или «⏭ Пропуск».</li>
+        <li>Шляпа опустела — новый раунд с теми же словами: ${S.settings.modes.map((m) => MD(m).icon + ' ' + MD(m).name.toLowerCase()).join(' → ')}.</li>
+        <li>⭐ Золотое слово — 2 очка. Время вышло — последнее слово может перехватить любая команда. Нечестное слово соперники могут оспорить.</li></ol></div>
+      <button class="ghost" id="leave">Выйти</button>`;
+    $('#teamBtn').onclick = () => act('team');
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    setBottom(`<button id="start" ${S.players.length < 4 ? 'disabled' : ''}>Начать игру</button>`); $('#start').onclick = () => act('start');
+    return;
+  }
+  if (!me.inGame) { app.innerHTML = '<h2>Партия идёт</h2><p class="muted">Вы не участвуете в этой партии — дождитесь следующей.</p>'; return; }
+  if (S.phase === 'words') {
+    if (me.myWords.length >= st.each && !editWords) {
+      app.innerHTML = `<h2>🎩 Ваши слова в шляпе</h2><div class="card">${me.myWords.map((w) => `<div style="font-size:1.2em;font-weight:700;margin:.3em 0">• ${esc(w)}</div>`).join('')}</div><p class="center muted">Ждём остальных…</p><button class="ghost" id="ed" style="width:100%">✏️ Изменить</button>`;
+      $('#ed').onclick = () => { editWords = true; lastKey = ''; render(); };
+      return;
+    }
+    app.innerHTML = `<h2>🎩 Ваши слова для шляпы</h2><p class="hint">Напишите ${st.each} слова, которые можно объяснить: предметы, животных, известных людей, общих знакомых, внутренние шутки. Их будете объяснять все — и словами, и жестами!</p>
+      <div class="card">${Array.from({ length: st.each }, (_, i) => `<input type="text" maxlength="30" data-w="${i}" placeholder="Слово ${i + 1}" value="${esc(me.myWords[i] || '')}" autocomplete="off" enterkeyhint="next">`).join('')}</div>`;
+    setBottom('<button id="sendW">🎩 В шляпу!</button>');
+    $('#sendW').onclick = async () => { const ws = [...document.querySelectorAll('[data-w]')].map((x) => x.value.trim()); if (ws.some((w) => !w)) return toast('Заполните все слова'); if (await act('words', { words: ws })) { editWords = false; lastKey = ''; vib(20); document.activeElement && document.activeElement.blur(); } };
+    return;
+  }
+  const t = TM(S.turnTeam), ex = P(S.explainer), md = MD(S.mode);
+  const mine = S.explainer === me.id, myTeam = me.team === S.turnTeam;
+  const surprise = S.surprise ? `<div class="surprise">🎁 Сюрприз: ${esc(S.surprise)}</div>` : '';
+  if (S.phase === 'ready') {
+    if (mine) {
+      app.innerHTML = `<div class="card teamcard center" style="--tc:${t.color}"><div class="em">${md.icon}</div><h2>Ваш ход!</h2><div><b>${esc(md.name)}</b></div><div class="hint">${esc(md.rule)}</div></div>${surprise}<p class="center muted">Встаньте перед своей командой и нажмите, когда будете готовы.</p>`;
+      setBottom('<button id="go" style="font-size:1.3em;padding:1em">▶ Начать ход</button>'); $('#go').onclick = () => act('go');
+    } else app.innerHTML = `<div class="card teamcard center" style="--tc:${t.color}"><div class="em">${t.emoji}</div><h2>${myTeam ? 'Ваша команда угадывает!' : `Ход команды «${esc(t.name)}»`}</h2><div>Объясняет: <b>${esc(ex.name)}</b> · ${md.icon} ${esc(md.name)}</div><div class="hint">${myTeam ? 'Смотрите на объясняющего и кричите догадки!' : 'Следите, чтобы всё было честно 👀'}</div></div>${surprise}`;
+    return;
+  }
+  if (S.phase === 'turn') {
+    if (mine && S.mode === 'draw') { buildDraw(); return; }
+    if (mine) {
+      app.innerHTML = `${S.surprise ? `<div class="surprise">🎁 ${esc(S.surprise)}</div>` : ''}<div class="word ${S.curGold ? 'gold' : ''}">${S.curGold ? '<div style="color:var(--gold);font-weight:800">⭐ ЗОЛОТОЕ СЛОВО · 2 очка</div>' : ''}<div class="w">${esc(me.word || '')}</div><div class="m">${md.icon} ${esc(md.name)} — ${esc(md.rule)}</div></div>
+        <div class="big-actions"><button class="got" id="got">✅ Угадали</button><button class="gray" id="pass">⏭ Пропуск${st.skipCost ? ' (−1)' : ''}</button></div><p class="center muted">Угадано: ${S.turnWords.length} · в шляпе ещё ${S.hatLeft}</p>`;
+      $('#got').onclick = () => tap('got'); $('#pass').onclick = () => tap('pass');
+    } else app.innerHTML = `<div class="card teamcard center" style="--tc:${t.color}"><div class="em">${myTeam ? '🗣' : '👀'}</div><h2>${myTeam ? 'Угадывайте вслух!' : `Ход «${esc(t.name)}»`}</h2><div>Объясняет <b>${esc(ex.name)}</b> · ${md.icon} ${esc(md.name)}</div><div class="bigt" id="bt"></div><div>Угадано: <b>${S.turnWords.length}</b></div></div>${surprise}`;
+    return;
+  }
+  if (S.phase === 'last') {
+    if (mine) {
+      app.innerHTML = `<h2>⏰ Время! Последнее слово</h2><div class="word ${S.curGold ? 'gold' : ''}"><div class="w">${esc(me.word || '')}</div></div><p class="center">Угадывать могут <b>все команды</b>. Кто угадал первым?</p>
+        <div class="big-actions">${S.teams.map((tt, i) => `<button data-lt="${i}" style="background:${tt.color};color:#111">${tt.emoji} ${esc(tt.name)}</button>`).join('')}<button class="gray" data-lt="-1">Никто не угадал</button></div>`;
+      app.querySelectorAll('[data-lt]').forEach((b) => (b.onclick = () => act('last', { team: Number(b.dataset.lt) })));
+    } else app.innerHTML = `<div class="card center"><div style="font-size:3em">⏰</div><h2>Последнее слово!</h2><div>Угадывают <b>все</b> — можно перехватить очко!</div><div class="hint">${esc(ex.name)} отметит, кто угадал первым.</div></div>`;
+    return;
+  }
+  if (S.phase === 'review') {
+    const canDispute = me.team !== S.turnTeam;
+    app.innerHTML = `<h2>Итоги хода «${esc(t.name)}»</h2><p class="hint">${canDispute ? 'Было нечестно — однокоренное слово, буквы, перевод? Нажмите на слово, чтобы оспорить: оно вернётся в шляпу.' : 'Соперники могут оспорить слова, если было нечестно.'}</p>
+      ${S.turnWords.map((w) => `<button class="rv ${S.disputed.includes(w.id) ? 'struck' : ''}" data-d="${w.id}" ${canDispute && w.team !== me.team ? '' : 'disabled'}>${w.gold ? '⭐' : '✅'} ${esc(w.w)}${w.team !== S.turnTeam ? ` <span class="muted">→ ${TM(w.team).emoji} перехват</span>` : ''}${S.disputed.includes(w.id) ? ' <span style="margin-left:auto">❌ оспорено</span>' : ''}</button>`).join('')}`;
+    app.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => act('dispute', { id: Number(b.dataset.d) })));
+    return;
+  }
+  if (S.phase === 'roundEnd') {
+    const lr = S.lastRound || {};
+    app.innerHTML = `<div class="card center"><div style="font-size:3em">🎩</div><h2>Шляпа пуста!</h2><div>Раунд ${lr.no} «${esc(MD(lr.mode).name)}» завершён.</div><div class="hint">${S.roundNo < S.roundsTotal ? 'Следующий раунд — те же слова, но по-новому!' : 'Это был последний раунд.'}</div></div>
+      <div class="card">${S.teams.map((tt, i) => `<div style="display:flex;gap:.5em;margin:.3em 0;font-size:1.1em">${tt.emoji} ${esc(tt.name)}<span style="flex:1"></span><b>${S.scores[i]}</b></div>`).join('')}</div>`;
+    return;
+  }
+  if (S.phase === 'end') {
+    const w = S.winner, won = w.winners.includes(me.team);
+    app.innerHTML = `<h2>${won ? '🏆 Ваша команда победила!' : 'Игра окончена'}</h2>
+      <div class="card">${w.teams.map((tt) => `<div style="display:flex;gap:.5em;margin:.35em 0;font-size:1.15em;${tt.t === me.team ? 'font-weight:800' : ''}">${tt.emoji} ${esc(tt.name)}<span style="flex:1"></span><b>${tt.score}</b></div>`).join('')}</div>
+      ${w.titles.filter((x) => x.id === me.id).map((x) => `<div class="card">${x.icon} <b>${esc(x.title)}</b> <span class="muted">— ${esc(x.why)}</span></div>`).join('')}`;
+    if (me.isAdmin) { setBottom('<button id="again">Ещё партия</button>'); $('#again').onclick = () => act('start'); }
+  }
+}
+async function tap(kind) { if (busy) return; busy = true; vib(kind === 'got' ? 25 : 10); await act(kind); busy = false; }
+
+// ——— рисовалка ———
+let drawing = false, buf = [], startNext = false, flushT = null;
+function buildDraw() {
+  const md = MD(S.mode);
+  $('#app').innerHTML = `${S.surprise ? `<div class="surprise">🎁 ${esc(S.surprise)}</div>` : ''}<div class="drawhead ${S.curGold ? 'gold' : ''}" id="dh"></div>
+    <canvas class="canvas" id="cv" width="800" height="800"></canvas><div class="hint center">${md.icon} Рисунок появляется на экране сразу. Буквы и цифры нельзя!</div>
+    <div class="row2"><button class="got" id="got" style="font-size:1.2em">✅ Угадали</button><button class="gray" id="pass">⏭ Пропуск</button><button class="ghost" id="clr" style="flex:.5">🧽</button></div>`;
+  updateDrawHead();
+  const cv = $('#cv'), ctx = cv.getContext('2d');
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#111';
+  let lastPt = null;
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
+  const flush = () => { flushT = null; if (!buf.length) return; const pts = buf.splice(0, 200); post('/croc/api/act', { token, room, type: 'stroke', pts, start: startNext }); startNext = false; if (buf.length) flushT = setTimeout(flush, 60); };
+  const queue = (pt) => { buf.push(pt); if (!flushT) flushT = setTimeout(flush, 120); };
+  cv.onpointerdown = (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; if (buf.length) flush(); startNext = true; const p = pos(e); lastPt = p; ctx.beginPath(); ctx.arc(p[0] * 800, p[1] * 800, 4, 0, 7); ctx.fill(); queue(p); };
+  cv.onpointermove = (e) => { if (!drawing) return; const p = pos(e); if (Math.hypot(p[0] - lastPt[0], p[1] - lastPt[1]) < 0.004) return; ctx.beginPath(); ctx.moveTo(lastPt[0] * 800, lastPt[1] * 800); ctx.lineTo(p[0] * 800, p[1] * 800); ctx.stroke(); lastPt = p; queue(p); };
+  cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
+  const clear = () => { ctx.clearRect(0, 0, 800, 800); buf = []; };
+  $('#clr').onclick = () => { clear(); post('/croc/api/act', { token, room, type: 'stroke', clear: true }); };
+  $('#got').onclick = async () => { await tap('got'); clear(); };
+  $('#pass').onclick = async () => { await tap('pass'); clear(); };
+  cv.dataset.word = S.me.word || '';
+}
+function updateDrawHead() {
+  const dh = $('#dh'); if (!dh) return;
+  dh.className = 'drawhead' + (S.curGold ? ' gold' : '');
+  dh.innerHTML = `<span class="w">${S.curGold ? '⭐ ' : ''}${esc(S.me.word || '')}</span><span class="muted">✅ ${S.turnWords.length}</span>`;
+  const cv = $('#cv');
+  if (cv && cv.dataset.word !== (S.me.word || '')) { cv.getContext('2d').clearRect(0, 0, 800, 800); cv.dataset.word = S.me.word || ''; buf = []; }
+}
+function tick() {
+  const c = $('#clock'); if (!c || !S) return;
+  if (S.endsAt && ['words', 'ready', 'turn', 'last', 'review'].includes(S.phase)) { const l = left(S.endsAt); c.textContent = '⏱ ' + l; c.classList.toggle('low', S.phase === 'turn' && l <= 10); } else c.textContent = '';
+  const bt = $('#bt'); if (bt) bt.textContent = left(S.endsAt);
+}
+setInterval(tick, 250);
+connect();
+</script>
+</body>
+</html>

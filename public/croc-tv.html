@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Крокодил — главный экран</title>
+<script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
+<style>
+  :root { --bg: #0c1a12; --panel: rgba(255,255,255,.06); --line: rgba(255,255,255,.13); --text: #f0f7f1; --muted: #9db3a3; --acc: #7be495; --gold: #ffd166; --red: #ff5c7a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(1000px 650px at 85% -15%, #1f5a33 0%, transparent 60%), radial-gradient(900px 600px at -10% 120%, #3e2a12 0%, transparent 60%), var(--bg); color: var(--text); font-family: var(--sans); font-size: clamp(12px, 1vw, 24px); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: .65em 1.1em; background: var(--acc); color: #062312; font-weight: 800; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.red { background: var(--red); color: #fff; } button:disabled { opacity: .4; }
+  .muted { color: var(--muted); } .dot { display: inline-block; width: .85em; height: .85em; border-radius: 50%; vertical-align: -.08em; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 1.2vh 1.4vw; gap: 1vh; }
+  header { display: flex; align-items: center; gap: 1em; } header button { padding: .4em .8em; font-size: .85em; }
+  .logo { font: 600 1.7em var(--serif); color: var(--acc); } .grow { flex: 1; } .tag { color: var(--muted); font-family: var(--mono); }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  .chip { display: inline-flex; align-items: center; gap: .4em; padding: .3em .8em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); font-size: 1em; }
+  .chip.done { border-color: var(--acc); background: rgba(123,228,149,.12); }
+  .chips { display: flex; flex-wrap: wrap; gap: .45em; justify-content: center; }
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) 24%; gap: 1.6vw; height: 100%; }
+  .main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vh; text-align: center; min-height: 0; }
+  .side { display: flex; flex-direction: column; gap: 1vh; min-height: 0; }
+  .score { background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: .6em .9em; display: flex; align-items: center; gap: .6em; font-size: 1.3em; }
+  .score.on { box-shadow: 0 0 0 3px var(--tc) inset, 0 0 30px color-mix(in srgb, var(--tc) 40%, transparent); }
+  .score .em { font-size: 1.6em; } .score .pts { margin-left: auto; font: 800 1.5em var(--mono); }
+  .score .mem { font-size: .6em; color: var(--muted); display: block; }
+  .hat { text-align: center; font-size: 1.2em; color: var(--muted); margin-top: .6em; }
+  .hat b { font: 800 1.6em var(--mono); color: var(--text); }
+  .rtag { font: 600 1.3em var(--serif); color: var(--acc); }
+  .who { font: 700 2.2em var(--serif); } .who .team { color: var(--tc); }
+  .mode { font-size: 1.5em; } .mode .ic { font-size: 1.4em; }
+  .rule { color: var(--muted); font-size: 1.2em; max-width: 40em; }
+  .surprise { background: rgba(255,209,102,.12); border: 2px dashed var(--gold); color: var(--gold); border-radius: 14px; padding: .5em 1.1em; font-size: 1.4em; font-weight: 700; }
+  .timer { font: 800 8em/1 var(--mono); } .timer.low { color: var(--red); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .4 } }
+  .count { font: 800 2.6em var(--mono); }
+  .got { display: flex; flex-wrap: wrap; gap: .4em; justify-content: center; max-width: 60em; }
+  .got span { background: rgba(123,228,149,.14); border: 1px solid rgba(123,228,149,.5); border-radius: 10px; padding: .25em .7em; font-size: 1.2em; font-weight: 700; animation: pop .3s ease-out; }
+  .got span.gold { background: rgba(255,209,102,.18); border-color: var(--gold); }
+  .got span.struck { text-decoration: line-through; opacity: .45; border-color: var(--red); }
+  .got span.steal { border-style: dashed; }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+  .big { font: 700 3.4em/1.15 var(--serif); }
+  .canvas { background: #fff; border-radius: 18px; width: min(60vh, 46vw); aspect-ratio: 1; }
+  .canvas svg { width: 100%; height: 100%; display: block; }
+  .drawrow { display: flex; align-items: center; gap: 2vw; }
+  .lobby { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 1.4vh 3vw; height: 100%; }
+  .qrbox { text-align: center; } .qr { background: #fff; padding: .8vw; border-radius: 14px; width: min(24vh, 15vw); margin: 0 auto; } .qr svg { width: 100%; height: auto; display: block; }
+  .url { font: 700 1.1em var(--mono); color: var(--acc); margin-top: .5em; word-break: break-all; }
+  .room b { font: 900 1.8em var(--mono); color: var(--text); letter-spacing: .2em; margin-left: .3em; }
+  .title { font: 600 3em var(--serif); color: var(--acc); line-height: 1; }
+  .tcols { display: flex; gap: 1vw; margin: .6em 0; flex-wrap: wrap; }
+  .tcol { flex: 1; min-width: 10em; background: var(--panel); border: 2px solid var(--tc); border-radius: 14px; padding: .5em .8em; }
+  .tcol h4 { margin: 0 0 .4em; font-size: 1.15em; } .tcol .chips { justify-content: flex-start; }
+  .settings { display: grid; grid-template-columns: auto 1fr; gap: .4em 1em; align-items: center; margin: .5em 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; flex-wrap: wrap; }
+  .seg button { background: transparent; color: var(--text); border-radius: 0; padding: .35em .75em; font-weight: 600; } .seg button.on { background: var(--acc); color: #062312; }
+  .rules { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8vw; align-content: start; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .7em .9em; }
+  .step .n { font: 600 1.2em var(--serif); color: var(--acc); margin-bottom: .3em; }
+  .step span { color: var(--muted); font-size: .9em; line-height: 1.4; display: block; }
+  .res { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5vw; height: 100%; align-content: center; }
+  .res .col { display: flex; flex-direction: column; gap: 1vh; }
+  .ttl div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .55em .9em; display: flex; gap: .7em; align-items: center; margin-bottom: .5vh; font-size: 1.1em; }
+  .ttl .ic { font-size: 1.7em; }
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(5,10,6,.9); display: none; align-items: center; justify-content: center; } .modal.on { display: flex; }
+  .modal .box { background: #16291c; border: 1px solid var(--line); border-radius: 20px; padding: 1.3em 1.6em; min-width: 40vw; max-width: 86vw; max-height: 84vh; overflow: auto; }
+  .prow { display: flex; align-items: center; gap: .7em; padding: .45em 0; border-bottom: 1px solid var(--line); }
+  #offline { position: fixed; inset: 0; background: rgba(5,10,6,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #24392a; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
+</style>
+<script src="/pause.js"></script>
+<script src="/rules-voice.js"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">🐊 Крокодил</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="moreBtn">+30 сек</button>
+    <button class="ghost" id="skipBtn">Дальше ⏭</button>
+    <button class="ghost" id="rulesBtn">❔ Правила</button>
+    <button class="ghost" id="plBtn">👥 Игроки</button>
+    <button class="ghost" id="stopBtn">⏹ Завершить</button>
+    <button class="ghost" id="sndBtn">🔊</button>
+    <button class="ghost" id="fsBtn">⛶</button>
+  </header>
+  <section id="stage"></section>
+</div>
+<div class="modal" id="pmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">👥 Игроки</b><span class="grow"></span><button class="ghost" id="pmClose">✕</button></div><p class="muted">Если убрать объясняющего, ход перейдёт к следующему.</p><div id="pmList"></div></div></div>
+<div class="modal" id="rmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">❔ Правила</b><span class="grow"></span><button class="ghost" id="rmClose">✕</button></div><div class="rules" style="grid-template-columns:1fr 1fr;margin-top:.8em" id="rmBody"></div></div></div>
+<div id="offline">Нет связи с сервером… переподключаюсь</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, prevS = null, off = 0, es = null, lastKey = '', sound = true, spoken = '';
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('croc_tv_room') || '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  unlockAudio();
+  const r = await fetch('/croc/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+  return !r.error;
+}
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#stopBtn').onclick = () => { if (confirm('Завершить партию и вернуться в лобби?')) act('lobby'); };
+$('#skipBtn').onclick = () => act('skip');
+$('#moreBtn').onclick = () => act('more');
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; if (!sound) try { speechSynthesis.cancel(); } catch (e) {} };
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+$('#pmClose').onclick = () => $('#pmodal').classList.remove('on');
+$('#rulesBtn').onclick = () => { $('#rmBody').innerHTML = rulesHtml(); $('#rmodal').classList.add('on'); };
+$('#rmClose').onclick = () => $('#rmodal').classList.remove('on');
+let AC = null;
+function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+document.addEventListener('click', unlockAudio);
+function beep(f, d, type = 'sine', v = .14, delay = 0, f2) { if (!sound || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
+const ding = (gold) => { beep(988, .15, 'sine', .14); beep(gold ? 1760 : 1319, .25, 'sine', .12, .1); };
+const whoosh = () => beep(500, .3, 'triangle', .07, 0, 200);
+const whistle = () => { beep(2000, .12, 'sine', .1); beep(2400, .3, 'sine', .1, .12); };
+const buzzer = () => beep(150, .7, 'sawtooth', .1, 0, 110);
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .3, 'triangle', .1, i * .13));
+let ruVoice = null;
+function pickVoice() { try { ruVoice = speechSynthesis.getVoices().find((x) => /^ru/i.test(x.lang)) || null; } catch (e) {} }
+try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+function say(t) { if (!sound || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[«»]/g, '')); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {} }
+function once(key, fn) { if (spoken === key) return; spoken = key; fn(); }
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/croc/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    prevS = S; S = JSON.parse(e.data); off = S.now - Date.now();
+    if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('croc_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/croc/tv?room=' + roomCode); }
+    sounds(); render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+const TM = (t) => S.teams[t] || { name: '?', emoji: '', color: '#999' };
+const nW = (n) => { const m = n % 100, k = m % 10; return `${n} ${m > 10 && m < 20 ? 'слов' : k === 1 ? 'слово' : k >= 2 && k <= 4 ? 'слова' : 'слов'}`; };
+const MD = (m) => S.modesInfo[m] || { name: '', icon: '', rule: '' };
+
+function sounds() {
+  const a = prevS, b = S; if (!a) return;
+  if (a.phase === 'turn' && b.phase === 'turn') {
+    if (b.turnWords.length > a.turnWords.length) ding(b.turnWords[b.turnWords.length - 1].gold);
+    else if (b.skips > a.skips) whoosh();
+  }
+  if (a.phase !== b.phase) {
+    if (b.phase === 'turn') whistle();
+    if (b.phase === 'last' || (a.phase === 'turn' && b.phase === 'review')) buzzer();
+    if (b.phase === 'roundEnd') fanfare();
+  }
+}
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="prow"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span class="muted">${TM(p.team).emoji} ${esc(TM(p.team).name)} · ${p.online ? 'в сети' : '<span style="color:var(--red)">нет связи</span>'}</span><span class="grow"></span><button class="red" data-rm="${p.id}">Убрать</button></div>`).join('');
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = S.players.find((x) => x.id === Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name}?`)) act('kick', { id: pl.id }); }));
+}
+function rulesHtml() {
+  return `<div class="step"><div class="n">1 · Шляпа 🎩</div><span>Каждый тайно пишет на телефоне свои слова — их смешают с готовыми. Это общая «шляпа» на всю игру.</span></div>
+    <div class="step"><div class="n">2 · Ход ⏱</div><span>Команды ходят по очереди. Объясняющий видит слово на телефоне, его команда угадывает вслух. Угадали — «✅», не выходит — «⏭» (слово вернётся в шляпу).</span></div>
+    <div class="step"><div class="n">3 · Раунды 🔁</div><span>Когда шляпа пустеет — новый раунд с теми же словами, но по-другому: словами → жестами → одним словом (и, если включено, рисунком и звуками).</span></div>
+    <div class="step"><div class="n">4 · Хитрости ⭐</div><span>⭐ Золотое слово — 2 очка. Время вышло — последнее слово может перехватить любая команда. После хода соперники могут оспорить нечестное слово. Иногда выпадает сюрприз!</span></div>`;
+}
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'croc?r=' + S.room, S.room, !['lobby', 'end'].includes(S.phase)); };
+
+function render() {
+  if (!S) return; RulesVoice.tv(S, 'croc'); PauseUI.tv(S, act); cornerQR();
+  const playing = !['lobby', 'end'].includes(S.phase);
+  $('#hdr').textContent = S.roundNo && playing ? `раунд ${S.roundNo} из ${S.roundsTotal}` : '';
+  $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  for (const id of ['stopBtn', 'plBtn', 'rulesBtn', 'skipBtn']) $('#' + id).style.display = playing ? '' : 'none';
+  $('#moreBtn').style.display = ['words', 'turn', 'ready'].includes(S.phase) ? '' : 'none';
+  renderPm();
+  const key = JSON.stringify([S.phase, S.roundNo, S.explainer, S.phase === 'lobby' ? [S.players, S.settings, S.info && S.info.urls] : S.players.map((p) => [p.id, p.wordsDone]), S.scores, S.turnWords, S.disputed, S.hatLeft, S.curGold, S.winner && S.winner.teams, S.room]);
+  if (key !== lastKey) { lastKey = key; build(); }
+  if (S.phase === 'turn' && S.mode === 'draw') drawStrokes();
+  tick();
+}
+function scoresHtml() {
+  return S.teams.map((t, i) => { const mem = S.players.filter((p) => p.team === i && p.inGame).map((p) => esc(p.name)).join(', '); return `<div class="score ${['ready', 'turn', 'last', 'review'].includes(S.phase) && S.turnTeam === i ? 'on' : ''}" style="--tc:${t.color}"><span class="em">${t.emoji}</span><span>${esc(t.name)}<span class="mem">${mem}</span></span><span class="pts">${S.scores[i] ?? 0}</span></div>`; }).join('') + `<div class="hat">🎩 в шляпе: <b>${S.hatLeft}</b> из ${S.poolSize}</div>`;
+}
+function build() {
+  const el = $('#stage'), st = S.settings;
+  if (S.phase === 'lobby') {
+    const base = (S.info && S.info.urls[0]) || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + 'croc?r=' + S.room;
+    const seg = (k, vals, labels) => `<span class="seg">${vals.map((v, i) => `<button class="${st[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${labels[i]}</button>`).join('')}</span>`;
+    const modes = `<span class="seg">${Object.entries(S.modesInfo).map(([k, m]) => `<button class="${st.modes.includes(k) ? 'on' : ''}" data-mode="${k}">${m.icon} ${m.name}</button>`).join('')}</span>`;
+    const n = S.players.length;
+    el.innerHTML = `<div class="lobby">
+      <div class="qrbox"><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room muted">код <b>${esc(S.room)}</b></div></div>
+      <div><div class="title">Крокодил со Шляпой</div>
+        <div class="muted" style="font-size:1.1em;margin:.3em 0">Команды объясняют слова: словами, жестами, одним словом, рисунком и звуками. Свои слова игроков + готовая колода. От 4 до 16 игроков. На телефоне можно сменить команду.</div>
+        <div class="tcols">${S.teams.map((t, i) => `<div class="tcol" style="--tc:${t.color}"><h4>${t.emoji} ${esc(t.name)}</h4><div class="chips">${S.players.filter((p) => p.team === i).map((p) => `<span class="chip" style="${p.online ? '' : 'opacity:.45'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <span style="opacity:.5;cursor:pointer" data-kick="${p.id}">✕</span></span>`).join('') || '<span class="muted">пусто</span>'}</div></div>`).join('')}</div>
+        <div class="settings"><span>Команд</span><span>${seg('teams', [2, 3, 4], ['2', '3', '4'])} <button class="ghost" id="shuf" style="padding:.35em .8em">🔀 Перемешать</button></span>
+          <span>Своих слов</span>${seg('each', [0, 3, 5], ['без своих', 'по 3', 'по 5'])}
+          <span>Колода</span>${seg('deck', Object.keys(S.decks), Object.values(S.decks))}
+          <span>Время хода</span>${seg('turn', [45, 60, 90], ['45 сек', '60 сек', '90 сек'])}
+          <span>Раунды</span>${modes}
+          <span>Хитрости</span><span>${seg('surprises', [true, false], ['сюрпризы', 'без'])} ${seg('gold', [true, false], ['⭐ золотые', 'без'])} ${seg('skipCost', [false, true], ['пропуск бесплатно', 'пропуск −1'])}</span></div>
+        <button id="startBtn" ${n < 4 ? 'disabled' : ''}>Начать игру${n < 4 ? ` (ещё ${4 - n})` : ''}</button></div>
+      <div class="rules">${rulesHtml()}</div></div>`;
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = url; }
+    el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { let v = b.dataset.val; v = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v; act('settings', { value: { [b.dataset.set]: v } }); }));
+    el.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => act('settings', { value: { mode: b.dataset.mode } })));
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
+    $('#shuf').onclick = () => act('shuffle');
+    $('#startBtn').onclick = () => act('start');
+    return;
+  }
+  if (S.phase === 'end') {
+    const w = S.winner;
+    el.innerHTML = `<div class="res"><div class="col"><div class="title" style="font-size:2.8em">🏆 ${w.winners.map((t) => `${TM(t).emoji} ${esc(TM(t).name)}`).join(' и ')}</div><div class="muted" style="font-size:1.2em">${w.winners.length > 1 ? 'Ничья!' : 'Победа!'}</div>
+        ${w.teams.map((t) => `<div class="score" style="--tc:${t.color}"><span class="em">${t.emoji}</span><span>${esc(t.name)}<span class="mem">${t.players.map((id) => esc(P(id).name)).join(', ')}</span></span><span class="pts">${t.score}</span></div>`).join('')}
+        <div style="display:flex;gap:1em;margin-top:1vh"><button id="again">Ещё партия</button><button class="ghost" id="toLobby">В лобби</button></div></div>
+      <div class="col"><h3 style="font:600 1.5em var(--serif);color:var(--acc);margin:0">🏅 Титулы</h3><div class="ttl">${w.titles.map((t) => `<div><span class="ic">${t.icon}</span><span><b>${esc(t.title)}</b> — <span class="dot" style="background:${P(t.id).color}"></span> ${esc(P(t.id).name)}<br><span class="muted">${esc(t.why)}</span></span></div>`).join('') || '<div class="muted">Без титулов</div>'}</div></div></div>`;
+    $('#again').onclick = () => act('start'); $('#toLobby').onclick = () => act('lobby');
+    once('end', () => { fanfare(); say(`Игра окончена! Побеждают ${w.winners.map((t) => TM(t).name).join(' и ')}!`); });
+    return;
+  }
+  if (S.phase === 'words') {
+    el.innerHTML = `<div class="main" style="height:100%"><div class="big">🎩 Пишем слова в шляпу</div><div class="rule">Каждый тайно пишет на телефоне ${st.each} своих слова: предметы, имена общих знакомых, внутренние шутки — что угодно, что можно объяснить. Их смешают с готовой колодой.</div>
+      <div class="count" id="cnt"></div><div class="chips">${S.players.filter((p) => p.inGame).map((p) => `<span class="chip ${p.wordsDone ? 'done' : ''}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.wordsDone ? ' ✓' : ''}</span>`).join('')}</div></div>`;
+    once('words', () => say(`Пишем слова в шляпу! Каждый пишет по ${st.each} слова.`));
+    return;
+  }
+  const t = TM(S.turnTeam), ex = P(S.explainer), md = MD(S.mode);
+  let main = '';
+  if (S.phase === 'ready') {
+    main = `${S.roundIntro ? `<div class="rtag">Раунд ${S.roundNo} из ${S.roundsTotal}</div><div class="big">${md.icon} ${esc(md.name)}</div><div class="rule">${esc(md.rule)}${S.roundNo > 1 ? ' Слова — те же, что в прошлом раунде!' : ''}</div>` : `<div class="mode"><span class="ic">${md.icon}</span> ${esc(md.name)}</div>`}
+      <div class="who" style="--tc:${t.color}">Ход: <span class="team">${t.emoji} ${esc(t.name)}</span></div><div class="who" style="font-size:1.8em">Объясняет: <span class="dot" style="background:${ex.color}"></span> ${esc(ex.name)}</div>
+      ${S.surprise ? `<div class="surprise">🎁 Сюрприз: ${esc(S.surprise)}</div>` : ''}
+      <div class="rule">${esc(ex.name)}, нажмите «Начать ход» на телефоне. Автостарт через <b id="cnt2"></b> сек.</div>`;
+    once(`ready${S.roundNo}-${S.explainer}-${S.hatLeft}`, () => say(`${S.roundIntro ? `Раунд ${S.roundNo}: ${md.name}. ` : ''}Ход команды ${t.name}. Объясняет ${ex.name}.${S.surprise ? ' Сюрприз: ' + S.surprise : ''}`));
+  } else if (S.phase === 'turn') {
+    const words = S.turnWords.map((w) => `<span class="${w.gold ? 'gold' : ''}">${w.gold ? '⭐ ' : ''}${esc(w.w)}</span>`).join('');
+    const head = `<div class="who" style="--tc:${t.color};font-size:1.6em"><span class="team">${t.emoji} ${esc(t.name)}</span> · объясняет ${esc(ex.name)}</div><div class="mode"><span class="ic">${md.icon}</span> ${esc(md.name)} <span class="muted" style="font-size:.7em">— ${esc(md.rule)}</span></div>${S.surprise ? `<div class="surprise" style="font-size:1.1em">🎁 ${esc(S.surprise)}</div>` : ''}`;
+    if (S.mode === 'draw') main = `${head}<div class="drawrow"><div class="canvas" id="cv"></div><div><div class="timer" id="tmr" style="font-size:5em"></div><div class="count">✅ ${S.turnWords.length}</div>${S.curGold ? '<div class="surprise">⭐ Золотое слово!</div>' : ''}</div></div><div class="got">${words}</div>`;
+    else main = `${head}<div class="timer" id="tmr"></div><div class="count">✅ Угадано: ${S.turnWords.length}</div>${S.curGold ? '<div class="surprise">⭐ Золотое слово — 2 очка!</div>' : ''}<div class="got">${words}</div>`;
+  } else if (S.phase === 'last') {
+    main = `<div class="big">⏰ Время!</div><div class="who" style="font-size:2em">Последнее слово — кто угадает, тот и заберёт!</div><div class="rule">Угадывать могут все команды. ${esc(ex.name)} отмечает на телефоне, кто угадал.</div><div class="count" id="cnt"></div>${S.curGold ? '<div class="surprise">⭐ Это золотое слово!</div>' : ''}`;
+    once('last' + S.hatLeft + S.explainer, () => say('Время! Последнее слово — угадывают все!'));
+  } else if (S.phase === 'review') {
+    const words = S.turnWords.map((w) => `<span class="${w.gold ? 'gold' : ''} ${S.disputed.includes(w.id) ? 'struck' : ''} ${w.team !== S.turnTeam ? 'steal' : ''}">${w.gold ? '⭐ ' : ''}${esc(w.w)}${w.team !== S.turnTeam ? ` → ${TM(w.team).emoji}` : ''}</span>`).join('');
+    main = `<div class="rtag">Итоги хода</div><div class="who" style="--tc:${t.color}"><span class="team">${t.emoji} ${esc(t.name)}</span>: ${nW(S.turnWords.filter((w) => w.team === S.turnTeam && !S.disputed.includes(w.id)).length)}</div><div class="got">${words}</div>
+      <div class="rule">Было нечестно (однокоренное слово, подсказка буквами)? Соперники могут оспорить слово на телефоне — оно вернётся в шляпу.</div><div class="count" id="cnt"></div>`;
+  } else if (S.phase === 'roundEnd') {
+    const lr = S.lastRound || {};
+    main = `<div class="big">🎩 Шляпа пуста!</div><div class="rtag">Раунд ${lr.no} «${esc(MD(lr.mode).name)}» завершён</div><div class="rule">${S.roundNo < S.roundsTotal ? 'Все слова возвращаются в шляпу — следующий раунд с теми же словами, но по-новому!' : 'Это был последний раунд!'}</div>`;
+    once('re' + S.roundNo, () => say(`Шляпа пуста! Раунд ${lr.no} завершён.`));
+  }
+  el.innerHTML = `<div class="game"><div class="main">${main}</div><div class="side">${scoresHtml()}</div></div>`;
+}
+function drawStrokes() {
+  const cv = $('#cv'); if (!cv) return;
+  const paths = (S.strokes || []).map((s) => s.length === 1 ? `<circle cx="${s[0][0]}" cy="${s[0][1]}" r="6" fill="#111"/>` : `<polyline points="${s.map((q) => q.join(',')).join(' ')}" fill="none" stroke="#111" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  cv.innerHTML = `<svg viewBox="0 0 1000 1000">${paths}</svg>`;
+}
+function tick() {
+  if (!S) return;
+  const l = left(S.endsAt);
+  const t = $('#tmr'); if (t) { t.textContent = l; t.classList.toggle('low', l <= 10); if (S.phase === 'turn' && l <= 5 && l > 0 && t.dataset.l !== String(l)) { t.dataset.l = l; beep(1000, .05, 'square', .04); } }
+  const c = $('#cnt'); if (c) c.textContent = '⏱ ' + l;
+  const c2 = $('#cnt2'); if (c2) c2.textContent = l;
+}
+setInterval(tick, 250);
+</script>
+</body>
+</html>

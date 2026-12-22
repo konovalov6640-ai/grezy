@@ -26,6 +26,7 @@
   Брехня           /brehnya/tv /brehnya  BREHNYA.txt  — блеф: выдумка к настоящему факту, поиск правды (аналог Fibbage)
   Тайный агент     /agent/tv   /agent    AGENT.txt    — все знают место, кроме шпиона: расспросы, обвинения (аналог Spyfall)
   Кто из нас?      /whois/tv   /whois    KTOIZNAS.txt — голосуем за друзей, угадываем большинство, «портрет компании»
+  Крокодил         /croc/tv    /croc     KROKODIL.txt — командный «Крокодил» со «Шляпой», рисунок с трансляцией на ТВ
 Стартовая страница / — карточки всех игр и поле «ввести код комнаты».
 
 
@@ -53,13 +54,13 @@ server.js — сам «Грёзы» + маршрутизация + общие в
   • /api/which?code= — определяет, к какой игре относится код комнаты;
   • /ping, MIME-типы (mp3, ogg и т. д.), лимит тела запроса 400 КБ;
   • подключает модули игр:
-      for (const m of [sub, quiz, draw, art, bunkerGame, dip, birzha, brehnya, agent, whois])
+      for (const m of [sub, quiz, draw, art, bunkerGame, dip, birzha, brehnya, agent, whois, croc])
         m.init({ readBody, json, netInfo, codeTaken });
     codeTaken(c) — занят ли код комнаты в ЛЮБОЙ игре (коды уникальны
     на весь сервер);
   • запросы /<игра>/events, /<игра>/api/… передаются в m.handle().
 
-Модуль игры (sub.js, quiz.js, draw.js, art.js, bunker.js, dip.js, birzha.js, brehnya.js, agent.js, whois.js):
+Модуль игры (sub.js, quiz.js, draw.js, art.js, bunker.js, dip.js, birzha.js, brehnya.js, agent.js, whois.js, croc.js):
   exports: init(helpers), handle(req, res, url) → true/false, hasRoom(code)
   Внутри по одному шаблону:
   • rooms: Map код → R (комната). Код — 4 латинские буквы.
@@ -71,7 +72,7 @@ server.js — сам «Грёзы» + маршрутизация + общие в
   • broadcast(R): главному экрану — tvState(R), каждому телефону —
     phoneState(R, p) (тайная информация только своему игроку!).
   • Таймеры:
-      bunker.js, dip.js, birzha.js, brehnya.js, agent.js, whois.js — phase(R, имя, секунд, onEnd) + arm(R) + endPhase(R);
+      bunker.js, dip.js, birzha.js, brehnya.js, agent.js, whois.js, croc.js — phase(R, имя, секунд, onEnd) + arm(R) + endPhase(R);
       (birzha.js ещё раз в 0,7 с «тикает» во время торгов: дрожание цен, боты, рассылка)
       art.js, draw.js  — later(R, ms, fn) (хранит R.pend для паузы);
       sub.js           — tick() раз в секунду и абсолютные отметки времени;
@@ -92,6 +93,8 @@ server.js — сам «Грёзы» + маршрутизация + общие в
   agent-data.js   — 42 места «Тайного агента» с ролями (по 8 на место)
   whois-data.js   — ~95 вопросов «Кто из нас?» (продолжение «Кто из нас скорее
                    всего…» + короткая форма для «портрета компании»)
+  croc-data.js    — колоды «Крокодила» (лёгкая, средняя, сложная, новогодняя),
+                   режимы раундов, сюрпризы, команды-звери
   cardart.js     — генератор картинок: cardSvg(seed) для «Грёз»
                    (13 мест действия, ~16 сюжетов, персонажи, палитры)
                    и paintingSvg(тема, seed, цвет рамы, имя) для «Вернисажа»
