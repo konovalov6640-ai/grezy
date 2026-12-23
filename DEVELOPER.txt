@@ -28,6 +28,7 @@
   Кто из нас?      /whois/tv   /whois    KTOIZNAS.txt — голосуем за друзей, угадываем большинство, «портрет компании»
   Крокодил         /croc/tv    /croc     KROKODIL.txt — командный «Крокодил» со «Шляпой», рисунок с трансляцией на ТВ
   Опрос показал    /opros/tv   /opros    OPROS.txt    — «Сто к одному» с опросом самой компании, ведущий по желанию
+  Следствие        /sled/tv    /sled     SLEDSTVIE.txt — кооперативный детектив, генератор дел, режим «предатель»
 Стартовая страница / — карточки всех игр и поле «ввести код комнаты».
 
 
@@ -55,13 +56,13 @@ server.js — сам «Грёзы» + маршрутизация + общие в
   • /api/which?code= — определяет, к какой игре относится код комнаты;
   • /ping, MIME-типы (mp3, ogg и т. д.), лимит тела запроса 400 КБ;
   • подключает модули игр:
-      for (const m of [sub, quiz, draw, art, bunkerGame, dip, birzha, brehnya, agent, whois, croc, opros])
+      for (const m of [sub, quiz, draw, art, bunkerGame, dip, birzha, brehnya, agent, whois, croc, opros, sled])
         m.init({ readBody, json, netInfo, codeTaken });
     codeTaken(c) — занят ли код комнаты в ЛЮБОЙ игре (коды уникальны
     на весь сервер);
   • запросы /<игра>/events, /<игра>/api/… передаются в m.handle().
 
-Модуль игры (sub.js, quiz.js, draw.js, art.js, bunker.js, dip.js, birzha.js, brehnya.js, agent.js, whois.js, croc.js, opros.js):
+Модуль игры (sub.js, quiz.js, draw.js, art.js, bunker.js, dip.js, birzha.js, brehnya.js, agent.js, whois.js, croc.js, opros.js, sled.js):
   exports: init(helpers), handle(req, res, url) → true/false, hasRoom(code)
   Внутри по одному шаблону:
   • rooms: Map код → R (комната). Код — 4 латинские буквы.
@@ -73,7 +74,7 @@ server.js — сам «Грёзы» + маршрутизация + общие в
   • broadcast(R): главному экрану — tvState(R), каждому телефону —
     phoneState(R, p) (тайная информация только своему игроку!).
   • Таймеры:
-      bunker.js, dip.js, birzha.js, brehnya.js, agent.js, whois.js, croc.js, opros.js — phase(R, имя, секунд, onEnd) + arm(R) + endPhase(R);
+      bunker.js, dip.js, birzha.js, brehnya.js, agent.js, whois.js, croc.js, opros.js, sled.js — phase(R, имя, секунд, onEnd) + arm(R) + endPhase(R);
       (birzha.js ещё раз в 0,7 с «тикает» во время торгов: дрожание цен, боты, рассылка)
       art.js, draw.js  — later(R, ms, fn) (хранит R.pend для паузы);
       sub.js           — tick() раз в секунду и абсолютные отметки времени;
@@ -98,6 +99,9 @@ server.js — сам «Грёзы» + маршрутизация + общие в
                    режимы раундов, сюрпризы, команды-звери
   opros-data.js   — 40 вопросов «Опрос показал» с готовыми ответами, очками и
                    синонимами (очки составлены для игры, это не настоящий опрос)
+  sled-data.js    — темы дел «Следствия» (подозреваемые, места, предметы).
+                   Сами дела генерирует sled.js: улики проверяются решателем,
+                   ответ всегда однозначный (функции genCase и solve)
   cardart.js     — генератор картинок: cardSvg(seed) для «Грёз»
                    (13 мест действия, ~16 сюжетов, персонажи, палитры)
                    и paintingSvg(тема, seed, цвет рамы, имя) для «Вернисажа»

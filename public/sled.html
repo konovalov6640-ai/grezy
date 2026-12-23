@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14110d">
+<title>Следствие</title>
+<style>
+  :root { --bg: #14110d; --paper: #efe4cc; --ink: #2b2118; --panel: rgba(255,255,255,.07); --line: rgba(255,255,255,.15); --text: #f3ead8; --muted: #b6a88c; --acc: #e0b45c; --red: #e05a4f; --ok: #6fcf7f;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { min-height: 100dvh; background: radial-gradient(700px 500px at 50% -10%, #3b2d1c 0%, transparent 60%), var(--bg); background-attachment: fixed; color: var(--text); font: 16px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .85em 1.1em; background: var(--acc); color: #2a1a00; font-weight: 800; touch-action: manipulation; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button.red { background: var(--red); color: #fff; } button.ok { background: var(--ok); color: #082b10; }
+  button:disabled { opacity: .4; }
+  input[type=text], select { width: 100%; font: inherit; font-size: 1.05em; padding: .75em .85em; border-radius: 12px; border: 1px solid var(--line); background: #2a2219; color: var(--text); outline: none; }
+  .muted { color: var(--muted); } .center { text-align: center; }
+  .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+  #top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6em; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(20,17,13,.95); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  #top .grow { flex: 1; } #clock { font: 800 1.15em var(--mono); } #clock.low { color: var(--red); } #stat { font-size: .95em; }
+  #app { padding: 10px 10px calc(env(safe-area-inset-bottom) + 110px); max-width: 680px; margin: 0 auto; }
+  h2 { margin: .3em 0 .3em; font: 600 1.4em var(--serif); }
+  .hero { text-align: center; padding: 7vh 0 3vh; } .hero .logo { font: 700 2.4em var(--serif); color: var(--acc); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: .9em 1em; margin: .6em 0; }
+  .hint { font-size: .9em; color: var(--muted); margin: .4em 0; line-height: 1.4; }
+  .crime { background: rgba(224,90,79,.12); border-color: rgba(224,90,79,.5); }
+  .secret { background: rgba(224,90,79,.16); border: 2px solid var(--red); }
+  .tabs { display: flex; gap: 6px; margin: .5em 0; position: sticky; top: 58px; z-index: 4; background: var(--bg); padding: 4px 0; }
+  .tabs button { flex: 1; background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: .7em .3em; font-weight: 700; } .tabs button.on { background: var(--acc); color: #2a1a00; }
+  .clue { background: var(--paper); color: var(--ink); border-radius: 6px; padding: .8em .9em; margin: .5em 0; font: 1.08em/1.4 var(--serif); display: flex; gap: .6em; align-items: flex-start; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+  .clue .t { flex: 1; } .clue button { padding: .45em .7em; font-size: .9em; flex: none; }
+  .clue.fake { outline: 3px dashed var(--red); }
+  .note { background: var(--paper); color: var(--ink); border-radius: 6px; padding: .6em .8em; margin: .4em 0; font: 1em/1.35 var(--serif); } .note.lab { background: #d9ecf5; } .note small { display: block; color: #6d5a44; font-family: system-ui; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: .4em 0; } .seg button { flex: 1; background: transparent; color: var(--text); border-radius: 0; padding: .55em .2em; font-weight: 700; } .seg button.on { background: var(--acc); color: #2a1a00; }
+  .gwrap { overflow-x: auto; }
+  .grid { border-collapse: collapse; margin: .4em auto; }
+  .grid th, .grid td { border: 1px solid rgba(255,255,255,.2); text-align: center; }
+  .grid th.c { font-size: .78em; padding: .3em .15em; max-width: 4.4em; word-break: break-word; line-height: 1.1; }
+  .grid th.r { text-align: right; padding: 0 .5em; font-size: .85em; white-space: nowrap; }
+  .grid td { width: 3em; height: 3em; font-size: 1.4em; font-weight: 900; cursor: pointer; }
+  .grid td.x { color: var(--red); } .grid td.v { color: var(--ok); background: rgba(111,207,127,.12); }
+  .grid .crime { background: rgba(224,90,79,.12); }
+  .vform label { display: block; margin: .5em 0 .2em; font-weight: 700; }
+  .who { display: flex; align-items: center; gap: .5em; width: 100%; margin: .4em 0; padding: .9em 1em; border-radius: 14px; background: rgba(255,255,255,.07); color: var(--text); border: 1px solid var(--line); font-weight: 700; } .who.sel { background: var(--acc); color: #2a1a00; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); background: linear-gradient(transparent, rgba(20,17,13,.97) 30%); }
+  .bottom button { flex: 1; font-size: 1.02em; }
+  .chips { display: flex; flex-wrap: wrap; gap: .4em; justify-content: center; } .chip { display: inline-flex; align-items: center; gap: .35em; padding: .25em .7em; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: .9em; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); background: #3a2f22; border: 1px solid var(--line); padding: .8em 1.1em; border-radius: 12px; z-index: 99; max-width: 90vw; text-align: center; }
+  .rules li { margin: .25em 0; line-height: 1.4; }
+</style>
+<script src="/pause.js"></script>
+</head>
+<body>
+<div id="top" style="display:none"><span class="dot" id="meDot"></span><b id="meName"></b><span id="stat"></span><span class="grow"></span><span id="clock"></span></div>
+<div id="app"></div>
+<div class="bottom" id="bottom" style="display:none"></div>
+<script src="/rejoin.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const urlRoom = (new URLSearchParams(location.search).get('r') || '').toUpperCase().replace(/[^A-Z]/g, '');
+let room = urlRoom || localStorage.getItem('sled_room') || '';
+const KEY = () => 'sled_token_' + room;
+let token = room ? localStorage.getItem(KEY()) : null;
+if (urlRoom) { localStorage.setItem('sled_room', urlRoom); history.replaceState(null, '', '/sled'); }
+let S = null, es = null, off = 0, lastKey = '', tab = 'clues', gcat = 'p', showForm = false, ver = { killer: '', item: '', time: '' }, busy = false;
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+const mmss = (l) => Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function vib(p = 30) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+async function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи с игрой' })); }
+async function act(type, extra = {}) { const r = await post('/sled/api/act', { token, room, type, ...extra }); if (r.error) { toast(r.error); return false; } return true; }
+
+function showJoin(msg) {
+  $('#top').style.display = 'none'; setBottom('');
+  $('#app').innerHTML = `<div class="hero"><div class="logo">🔎 Следствие</div><div class="muted">сложите улики · вычислите преступника</div></div><div id="rejoinBox"></div>
+    <input type="text" id="roomInput" maxlength="4" placeholder="Код комнаты (на экране)" autocomplete="off" autocapitalize="characters" value="${esc(room)}" style="text-transform:uppercase;letter-spacing:.2em;margin-bottom:10px;${room ? 'display:none' : ''}">
+    <input type="text" id="nameInput" maxlength="14" placeholder="Ваше имя" autocomplete="nickname" enterkeyhint="go" value="${esc(localStorage.getItem('sled_name') || localStorage.getItem('opros_name') || '')}">
+    <button id="joinBtn" style="width:100%;font-size:1.15em;margin-top:10px">Войти в игру</button>
+    ${room ? `<p class="center muted" style="font-size:.9em">Комната <b>${esc(room)}</b> · <a href="#" id="otherRoom" style="color:var(--muted)">другая</a></p>` : ''}${msg ? `<p class="center muted">${esc(msg)}</p>` : ''}`;
+  const renderRejoin = () => Rejoin.render($('#rejoinBox'), { api: '/sled/api', room, toast, onToken: (t, r) => { room = r; localStorage.setItem('sled_room', r); token = t; localStorage.setItem(KEY(), t); connect(); } })
+    .then((x) => { if (x.inGame) { const ni = $('#nameInput'), jb = $('#joinBtn'); if (ni) ni.style.display = 'none'; if (jb) jb.style.display = 'none'; const n = document.createElement('p'); n.className = 'center muted'; n.textContent = 'Новые сыщики смогут присоединиться к следующему делу.'; $('#rejoinBox').appendChild(n); } });
+  renderRejoin();
+  const go = async () => {
+    const name = $('#nameInput').value.trim(); if (!name) return toast('Введите имя');
+    const code = $('#roomInput').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) { $('#roomInput').style.display = ''; return toast('Введите код комнаты из 4 букв'); }
+    const r = await post('/sled/api/join', { name, room: code });
+    if (r.error) { if (/Комната/.test(r.error)) $('#roomInput').style.display = ''; if (/занято/.test(r.error)) { renderRejoin(); return toast('Это имя уже в игре. Если это вы — нажмите на своё имя в списке выше.'); } return toast(r.error); }
+    room = r.room; localStorage.setItem('sled_room', room); token = r.token; localStorage.setItem(KEY(), token); localStorage.setItem('sled_name', name);
+    connect();
+  };
+  $('#joinBtn').onclick = go; $('#nameInput').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const o = $('#otherRoom'); if (o) o.onclick = (e) => { e.preventDefault(); $('#roomInput').style.display = ''; $('#roomInput').value = ''; };
+}
+function connect() {
+  if (es) es.close();
+  if (!token) return showJoin();
+  es = new EventSource('/sled/events?room=' + encodeURIComponent(room) + '&token=' + encodeURIComponent(token));
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    if (d.replaced) { es.close(); localStorage.removeItem(KEY()); token = null; return showJoin('Вы вошли в игру с другого устройства. Если это ошибка — нажмите на своё имя ниже.'); }
+    if (d.unknown || d.kicked) { es.close(); localStorage.removeItem(KEY()); token = null; if (d.noRoom) { room = ''; localStorage.removeItem('sled_room'); } return showJoin(d.kicked ? 'Вас убрали из игры' : d.noRoom ? 'Игра не найдена — введите код с экрана' : ''); }
+    const prev = S; S = d; off = S.now - Date.now();
+    if (prev && prev.phase !== S.phase) { showForm = false; if (S.phase === 'intro') { tab = 'clues'; ver = { killer: '', item: '', time: '' }; vib([60, 40, 60]); } if (['vote', 'final', 'traitorVote'].includes(S.phase)) vib([100, 60, 100]); }
+    if (prev && S.board && prev.board && S.board.length > prev.board.length && S.board[S.board.length - 1].lab) toast('🧪 Новая улика из лаборатории — на доске!');
+    render(); PauseUI.phone(S);
+  };
+  es.onerror = () => {};
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && (!es || es.readyState === 2)) connect(); });
+function setBottom(h) { const b = $('#bottom'); b.innerHTML = h || ''; b.style.display = h ? 'flex' : 'none'; }
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+
+function render() {
+  const me = S.me;
+  $('#top').style.display = 'flex';
+  $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
+  $('#stat').textContent = S.case && S.phase !== 'lobby' ? `дело №${S.case.no}` : me.score ? `${me.score} очк.` : '';
+  const key = JSON.stringify([S.phase, S.case && S.case.no, tab, gcat, showForm, me.clues, S.grid, S.board, S.labLeft, S.proposal, me.myVote, me.myFinal, me.myT, S.lastRejected, S.result, S.winner, S.phase === 'lobby' || S.phase === 'end' ? S.players.map((p) => p.name + p.score) : 0]);
+  if (key === lastKey) return tick();
+  lastKey = key;
+  const y = window.scrollY; build(); window.scrollTo(0, y); tick();
+}
+function verForm(submitLabel, kind) {
+  const C = S.case;
+  const sel = (k, arr) => `<select data-v="${k}"><option value="">— выберите —</option>${arr.map((x, i) => `<option value="${i}" ${String(ver[k]) === String(i) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  return `<div class="card vform"><h2>${kind === 'final' ? '⏰ Ваша версия' : '⚖️ Выдвинуть версию'}</h2><div class="hint">${esc(C.crime)} Кто это был${C.useT ? ', с чем и во сколько пришёл' : ' и с чем'}?</div>
+    <label>Преступник</label>${sel('killer', C.suspects)}<label>Предмет</label>${sel('item', C.items)}${C.useT ? `<label>Время прихода</label>${sel('time', C.times)}` : ''}
+    <div style="display:flex;gap:8px;margin-top:.8em"><button id="vSend" style="flex:1">${submitLabel}</button>${kind === 'propose' ? '<button class="ghost" id="vCancel">Отмена</button>' : ''}</div></div>`;
+}
+function bindForm(kind) {
+  document.querySelectorAll('[data-v]').forEach((s) => (s.onchange = () => { ver[s.dataset.v] = s.value; }));
+  const c = $('#vCancel'); if (c) c.onclick = () => { showForm = false; lastKey = ''; render(); };
+  $('#vSend').onclick = async () => {
+    const C = S.case; if (ver.killer === '' || ver.item === '' || (C.useT && ver.time === '')) return toast('Заполните версию полностью');
+    const body = { killer: Number(ver.killer), item: Number(ver.item), time: C.useT ? Number(ver.time) : null };
+    if (busy) return; busy = true;
+    const ok = await act(kind === 'final' ? 'final' : 'propose', body); busy = false;
+    if (ok) { showForm = false; vib(30); lastKey = ''; }
+  };
+}
+function gridHtml() {
+  const C = S.case, arr = gcat === 'p' ? C.places : gcat === 'i' ? C.items : C.times;
+  return `<div class="seg">${[['p', 'Место'], ['i', 'Предмет']].concat(C.useT ? [['t', 'Время']] : []).map(([k, n]) => `<button class="${gcat === k ? 'on' : ''}" data-gc="${k}">${n}</button>`).join('')}</div>
+    <div class="gwrap"><table class="grid"><tr><th></th>${arr.map((x, v) => `<th class="c ${gcat === 'p' && v === C.crimePlace ? 'crime' : ''}">${gcat === 'p' && v === C.crimePlace ? '🩸' : ''}${esc(x)}</th>`).join('')}</tr>
+    ${C.suspects.map((s, si) => `<tr><th class="r">${esc(s)}</th>${arr.map((_, v) => { const st = S.grid[`${si}:${gcat}:${v}`] || 0; return `<td class="${st === 1 ? 'x' : st === 2 ? 'v' : ''} ${gcat === 'p' && v === C.crimePlace ? 'crime' : ''}" data-cell="${si}:${v}">${st === 1 ? '✗' : st === 2 ? '✓' : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>
+    <div class="hint">Нажатие: пусто → ✗ (точно нет) → ✓ (точно да) → пусто. Таблица общая — её видят все и на экране.</div><button class="ghost" id="clr" style="width:100%">🧽 Очистить таблицу</button>`;
+}
+function build() {
+  const me = S.me, app = $('#app');
+  setBottom('');
+  if (S.phase === 'lobby' || (S.phase === 'end' && !me.inGame)) {
+    app.innerHTML = `<h2>Вы в игре!</h2><p class="muted">Ждём остальных сыщиков: от 3 до 10 игроков.</p>
+      <div class="chips">${S.players.map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>`).join('')}</div>
+      <div class="card rules"><b>Коротко о правилах</b><ol style="padding-left:1.2em;margin:.4em 0">
+        <li>Игра придумывает преступление. Известно, где оно произошло: кто был там — тот и преступник.</li>
+        <li>У каждого на телефоне своя часть улик. <b>Экран не показывать!</b> Пересказывайте вслух или выкладывайте на доску 📌.</li>
+        <li>Вместе отмечайте в таблице ✗ и ✓ и вычислите: кто, чем${S.settings.diff !== 'easy' ? ' и во сколько' : ''}.</li>
+        <li>Готовы — выдвигайте версию ⚖️. Нужна помощь — 2 запроса в лабораторию 🧪.</li>
+        ${S.settings.traitor ? '<li>🕵️ Осторожно: один из вас подкуплен, и часть его улик — ложь.</li>' : ''}</ol></div>
+      <button class="ghost" id="leave">Выйти</button>`;
+    $('#leave').onclick = async () => { if (await act('leave')) { localStorage.removeItem(KEY()); token = null; es && es.close(); showJoin(); } };
+    setBottom(`<button id="start" ${S.players.length < 3 ? 'disabled' : ''}>${S.phase === 'end' ? 'Новое дело' : 'Начать'}</button>`); $('#start').onclick = () => act('start');
+    return;
+  }
+  if (!me.inGame) { app.innerHTML = '<h2>Идёт расследование</h2><p class="muted">Вы не участвуете в этом деле — дождитесь следующего.</p>'; return; }
+  const C = S.case;
+  if (S.phase === 'end') {
+    const w = S.winner, g = (w.gain || {})[me.id] || 0;
+    const iWon = me.traitor ? !w.solved : w.solved;
+    app.innerHTML = `<h2>${iWon ? '🏆 Победа!' : '😔 Поражение'}</h2>
+      <div class="card"><div style="font-size:1.2em;font-weight:800">${w.solved ? '✅ Дело раскрыто' : '❌ Дело не раскрыто'}</div><div>Преступник: <b>${esc(C.suspects[w.answer.killer])}</b> · ${esc(C.items[w.answer.item])}${C.useT ? ' · ' + esc(C.times[w.answer.time]) : ''}</div>
+      ${w.traitor ? `<div style="margin-top:.4em">🕵️ Подкупленный свидетель: <b>${esc(P(w.traitor).name)}</b> — ${w.caught ? 'разоблачён' : 'не вычислен'}</div>` : ''}
+      <div style="font:800 1.6em var(--mono);margin-top:.4em;${g ? 'color:var(--ok)' : ''}">+${g}</div><div class="hint">всего очков: ${me.score}</div></div>`;
+    if (me.isAdmin) { setBottom('<button id="again">📁 Новое дело</button>'); $('#again').onclick = () => act('start'); }
+    return;
+  }
+  const secret = me.traitor ? `<div class="card secret"><b>🕵️ Вы — подкупленный свидетель!</b><div class="hint" style="color:var(--text)">Правильный ответ: <b>${esc(C.suspects[me.secret.killer])} · ${esc(C.items[me.secret.item])}${C.useT ? ' · ' + esc(C.times[me.secret.time]) : ''}</b>. Ваша цель — чтобы следствие ошиблось, а вас не вычислили. Ложные улики отмечены пунктиром — подавайте их уверенно!</div></div>` : '';
+  if (S.phase === 'intro') {
+    app.innerHTML = `<div class="card crime"><b>${C.emoji} Дело №${C.no}: ${esc(C.title)}</b><div class="hint" style="color:var(--text)">${esc(C.intro)}</div><div><b>🩸 ${esc(C.crime)}</b></div></div>${secret}<h2>🗂 Ваши улики</h2>${me.clues.map((c) => `<div class="clue ${c.fake ? 'fake' : ''}"><span class="t">${esc(c.text)}</span></div>`).join('')}<p class="center muted">Расследование вот-вот начнётся. Не показывайте экран другим!</p>`;
+    return;
+  }
+  if (S.phase === 'vote' && S.proposal) {
+    const pr = S.proposal;
+    app.innerHTML = `<div class="card center"><h2>⚖️ Версия от ${esc(P(pr.by).name)}</h2><div style="font:700 1.3em var(--serif);color:var(--acc)">${esc(C.suspects[pr.killer])} · ${esc(C.items[pr.item])}${C.useT ? ' · ' + esc(C.times[pr.time]) : ''}</div><div class="hint">Если большинство «за» — ответ окончательный. ${me.myVote === undefined ? '' : me.myVote ? '✅ Вы за' : '❌ Вы против'}</div></div>${secret}`;
+    if (me.myVote === undefined) { setBottom('<button class="ok" id="yes">✅ Согласен</button><button class="red" id="no">❌ Против</button>'); $('#yes').onclick = () => act('vote', { yes: true }); $('#no').onclick = () => act('vote', { yes: false }); }
+    return;
+  }
+  if (S.phase === 'final') {
+    if (me.myFinal && !showForm) { app.innerHTML = `<div class="card center"><h2>✅ Версия принята</h2><div>${esc(C.suspects[me.myFinal.killer])} · ${esc(C.items[me.myFinal.item])}${C.useT ? ' · ' + esc(C.times[me.myFinal.time]) : ''}</div><button class="ghost" id="ch" style="margin-top:.6em">Изменить</button></div>`; $('#ch').onclick = () => { showForm = true; lastKey = ''; render(); }; return; }
+    app.innerHTML = `<div class="card crime center"><b>⏰ Время вышло!</b><div class="hint" style="color:var(--text)">Ответ следствия — то, что выберет большинство.</div></div>${verForm('Отправить версию', 'final')}`;
+    bindForm('final');
+    return;
+  }
+  if (S.phase === 'reveal') {
+    const r = S.result;
+    app.innerHTML = `<div class="card center"><h2>${r.solved ? '✅ Дело раскрыто!' : '❌ Ошибка следствия'}</h2><div>Преступник: <b>${esc(C.suspects[S.answer.killer])}</b> · ${esc(C.items[S.answer.item])}${C.useT ? ' · ' + esc(C.times[S.answer.time]) : ''}</div><p class="muted">Подробности — на экране 👀</p></div>`;
+    return;
+  }
+  if (S.phase === 'traitorVote') {
+    if (me.traitor) { app.innerHTML = `<div class="card center"><h2>🕵️ Вас ищут!</h2><div class="hint">Все голосуют, кто подкупленный свидетель. Сохраняйте спокойствие 😏</div></div>`; return; }
+    app.innerHTML = `<div class="card"><h2>🕵️ Кто подкупленный свидетель?</h2><div class="hint">Чьи улики оказались ложными? ${me.myT ? 'Голос принят — можно передумать.' : ''}</div>${S.players.filter((p) => p.inGame && p.id !== me.id).map((p) => `<button class="who ${me.myT === p.id ? 'sel' : ''}" data-tv="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</button>`).join('')}</div>`;
+    app.querySelectorAll('[data-tv]').forEach((b) => (b.onclick = () => act('tvote', { id: Number(b.dataset.tv) })));
+    return;
+  }
+  // investigate
+  if (showForm) { app.innerHTML = verForm('Предложить всем', 'propose'); bindForm('propose'); return; }
+  const tabs = `<div class="tabs">${[['clues', `🗂 Улики (${me.clues.length})`], ['grid', '▦ Таблица'], ['board', `📌 Доска (${S.board.length})`]].map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
+  let body = '';
+  if (tab === 'clues') body = `<div class="card crime"><b>🩸 ${esc(C.crime)}</b><div class="hint" style="color:var(--text)">Подозреваемые: ${C.suspects.map(esc).join(', ')}</div></div>${secret}
+    ${S.lastRejected ? `<div class="card hint">⚖️ Версия отклонена (${S.lastRejected.yes} из ${S.lastRejected.total} «за»).</div>` : ''}
+    ${me.clues.map((c) => `<div class="clue ${c.fake ? 'fake' : ''}"><span class="t">${esc(c.text)}${c.fake ? '<br><small style="color:#a6332a;font-family:system-ui">ложная улика — знаете только вы</small>' : ''}</span><button class="${c.pinned ? 'ghost' : ''}" data-pin="${c.id}" ${c.pinned ? 'disabled' : ''} style="${c.pinned ? 'color:#6d5a44;border-color:#6d5a44' : ''}">${c.pinned ? '✓ на доске' : '📌'}</button></div>`).join('')}
+    <div class="hint">📌 — выложить улику на общую доску (её увидят все на экране). Можно и просто пересказать вслух.</div>`;
+  if (tab === 'grid') body = gridHtml();
+  if (tab === 'board') body = S.board.length ? S.board.slice().reverse().map((b) => `<div class="note ${b.lab ? 'lab' : ''}">${esc(b.text)}<small>${b.lab ? '🧪 лаборатория' : '— ' + esc(P(b.by).name)}</small></div>`).join('') : '<p class="center muted">На доске пока пусто.</p>';
+  app.innerHTML = tabs + body;
+  app.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; lastKey = ''; render(); window.scrollTo(0, 0); }));
+  app.querySelectorAll('[data-pin]').forEach((b) => (b.onclick = async () => { if (await act('pin', { id: Number(b.dataset.pin) })) vib(15); }));
+  app.querySelectorAll('[data-gc]').forEach((b) => (b.onclick = () => { gcat = b.dataset.gc; lastKey = ''; render(); }));
+  app.querySelectorAll('[data-cell]').forEach((td) => (td.onclick = () => { const [s, v] = td.dataset.cell.split(':').map(Number); vib(8); act('cell', { s, cat: gcat, v }); }));
+  const clr = $('#clr'); if (clr) clr.onclick = () => { if (confirm('Очистить всю общую таблицу?')) act('clearGrid'); };
+  setBottom(`<button class="ghost" id="labBtn" ${S.labLeft ? '' : 'disabled'}>🧪 Лаборатория (${S.labLeft})</button><button id="verBtn">⚖️ Версия</button>`);
+  $('#labBtn').onclick = () => { if (confirm('Запросить новую улику из лаборатории? Она появится на доске для всех. Это немного снизит оценку следствия.')) act('lab'); };
+  $('#verBtn').onclick = () => { showForm = true; lastKey = ''; render(); window.scrollTo(0, 0); };
+}
+function tick() {
+  const c = $('#clock'); if (!c || !S) return;
+  if (S.endsAt && ['investigate', 'vote', 'final', 'traitorVote', 'intro'].includes(S.phase)) { const l = left(S.endsAt); c.textContent = '⏱ ' + (S.phase === 'investigate' ? mmss(l) : l); c.classList.toggle('low', S.phase === 'investigate' ? l <= 60 : l <= 10); } else c.textContent = '';
+}
+setInterval(tick, 250);
+connect();
+</script>
+</body>
+</html>

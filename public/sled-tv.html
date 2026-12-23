@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Следствие — главный экран</title>
+<script src="/qrcode.js"></script>
+<script src="/corner-qr.js"></script>
+<style>
+  :root { --bg: #14110d; --paper: #efe4cc; --ink: #2b2118; --panel: rgba(255,255,255,.05); --line: rgba(255,255,255,.13); --text: #f3ead8; --muted: #b6a88c; --acc: #e0b45c; --red: #e05a4f; --ok: #6fcf7f;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: radial-gradient(1100px 700px at 50% -20%, #3b2d1c 0%, transparent 65%), radial-gradient(900px 600px at 0% 120%, #1e2a22 0%, transparent 60%), var(--bg); color: var(--text); font-family: var(--sans); font-size: clamp(12px, 1vw, 24px); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: .65em 1.1em; background: var(--acc); color: #2a1a00; font-weight: 800; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  button.red { background: var(--red); color: #fff; } button:disabled { opacity: .4; }
+  .muted { color: var(--muted); } .dot { display: inline-block; width: .85em; height: .85em; border-radius: 50%; vertical-align: -.08em; }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 1.2vh 1.4vw; gap: 1vh; }
+  header { display: flex; align-items: center; gap: 1em; } header button { padding: .4em .8em; font-size: .85em; }
+  .logo { font: 700 1.7em var(--serif); color: var(--acc); } .grow { flex: 1; } .tag { color: var(--muted); font-family: var(--mono); }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  .chip { display: inline-flex; align-items: center; gap: .4em; padding: .3em .8em; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  .chip.done { border-color: var(--ok); background: rgba(111,207,127,.12); } .chip.no { border-color: var(--red); background: rgba(224,90,79,.12); }
+  .chips { display: flex; flex-wrap: wrap; gap: .45em; justify-content: center; }
+  .center { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; text-align: center; padding: 0 4vw; }
+  .dossier { background: var(--paper); color: var(--ink); border-radius: 6px; padding: 2.2vh 2.4vw; box-shadow: 0 20px 60px rgba(0,0,0,.5); max-width: 62em; text-align: left; position: relative; }
+  .dossier h2 { font: 700 2.2em var(--serif); margin: 0 0 .3em; } .dossier p { font: 1.3em/1.5 var(--serif); margin: .4em 0; }
+  .stamp { position: absolute; right: 1.5em; top: 1em; border: 4px solid #a6332a; color: #a6332a; font: 900 1.3em var(--sans); padding: .2em .6em; transform: rotate(8deg); opacity: .8; letter-spacing: .1em; }
+  .inv { display: grid; grid-template-columns: 22% minmax(0, 1fr) 27%; gap: 1.2vw; height: 100%; }
+  .col { display: flex; flex-direction: column; gap: 1vh; min-height: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .8em 1em; }
+  .card h3 { margin: 0 0 .4em; font: 600 1.15em var(--serif); color: var(--acc); }
+  .crime { background: rgba(224,90,79,.12); border-color: rgba(224,90,79,.5); font-size: 1.15em; }
+  .list { font-size: .95em; line-height: 1.5; }
+  .timer { font: 800 3.4em var(--mono); text-align: center; } .timer.low { color: var(--red); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .4 } }
+  .grid { border-collapse: collapse; margin: 0 auto; font-size: 1.05em; }
+  .grid th, .grid td { border: 1px solid rgba(255,255,255,.18); text-align: center; }
+  .grid th.g { font: 600 1em var(--serif); color: var(--acc); padding: .3em; }
+  .grid th.c { height: 7.5em; vertical-align: bottom; padding: .3em .1em; } .grid th.c span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-weight: 600; font-size: .9em; }
+  .grid th.r { text-align: right; padding: 0 .6em; white-space: nowrap; font-weight: 700; }
+  .grid td { width: 2.4em; height: 2.4em; font-size: 1.3em; font-weight: 900; }
+  .grid td.x { color: var(--red); } .grid td.v { color: var(--ok); background: rgba(111,207,127,.12); }
+  .grid .sep { border-left: 3px solid var(--acc); }
+  .grid th.crime, .grid td.crime { background: rgba(224,90,79,.1); }
+  .board { overflow: hidden; display: flex; flex-direction: column; gap: .5em; }
+  .note { background: var(--paper); color: var(--ink); border-radius: 4px; padding: .55em .8em; font: 1.02em/1.35 var(--serif); box-shadow: 0 4px 12px rgba(0,0,0,.35); position: relative; animation: drop .4s ease-out; }
+  .note .by { font: .78em var(--sans); color: #6d5a44; margin-top: .2em; } .note.lab { background: #d9ecf5; } .note.lab .by { color: #2d5a70; }
+  .note:nth-child(odd) { transform: rotate(-.6deg); } .note:nth-child(even) { transform: rotate(.5deg); }
+  @keyframes drop { from { transform: translateY(-12px); opacity: 0; } to { opacity: 1; } }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; text-align: center; background: rgba(20,17,13,.95); z-index: 5; padding: 0 5vw; }
+  .overlay .big { font: 700 3.2em/1.15 var(--serif); } .overlay .sub { font-size: 1.35em; color: var(--muted); max-width: 44em; line-height: 1.4; }
+  .version { font: 700 2.2em var(--serif); color: var(--acc); }
+  .count { font: 800 2.8em var(--mono); }
+  .verdict { font: 800 3em var(--serif); } .verdict.ok { color: var(--ok); } .verdict.bad { color: var(--red); }
+  .stars { font-size: 3em; letter-spacing: .1em; }
+  .sol { border-collapse: collapse; font-size: 1.2em; } .sol td, .sol th { padding: .35em .9em; border-bottom: 1px solid var(--line); text-align: left; } .sol th { color: var(--muted); font-weight: 500; }
+  .sol tr.k td { color: var(--acc); font-weight: 800; }
+  .chk { display: flex; gap: 2vw; font-size: 1.4em; } .chk span.ok { color: var(--ok); } .chk span.bad { color: var(--red); }
+  .lobby { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 1.4vh 3vw; height: 100%; }
+  .qrbox { text-align: center; } .qr { background: #fff; padding: .8vw; border-radius: 14px; width: min(24vh, 15vw); margin: 0 auto; } .qr svg { width: 100%; height: auto; display: block; }
+  .url { font: 700 1.1em var(--mono); color: var(--acc); margin-top: .5em; word-break: break-all; }
+  .room b { font: 900 1.8em var(--mono); color: var(--text); letter-spacing: .2em; margin-left: .3em; }
+  .title { font: 700 3.2em var(--serif); color: var(--acc); line-height: 1; }
+  .settings { display: grid; grid-template-columns: auto 1fr; gap: .45em 1em; align-items: center; margin: .6em 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; flex-wrap: wrap; }
+  .seg button { background: transparent; color: var(--text); border-radius: 0; padding: .35em .8em; font-weight: 600; } .seg button.on { background: var(--acc); color: #2a1a00; }
+  .rules { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8vw; align-content: start; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .7em .9em; }
+  .step .n { font: 600 1.2em var(--serif); color: var(--acc); margin-bottom: .3em; }
+  .step span { color: var(--muted); font-size: .9em; line-height: 1.4; display: block; }
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(10,8,6,.9); display: none; align-items: center; justify-content: center; } .modal.on { display: flex; }
+  .modal .box { background: #2a2219; border: 1px solid var(--line); border-radius: 20px; padding: 1.3em 1.6em; min-width: 40vw; max-width: 86vw; max-height: 84vh; overflow: auto; }
+  .prow { display: flex; align-items: center; gap: .7em; padding: .45em 0; border-bottom: 1px solid var(--line); }
+  #offline { position: fixed; inset: 0; background: rgba(10,8,6,.9); display: none; place-items: center; font-size: 1.5em; z-index: 80; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #3a2f22; border: 1px solid var(--line); padding: .8em 1.2em; border-radius: 12px; z-index: 99; }
+</style>
+<script src="/pause.js"></script>
+<script src="/rules-voice.js"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">🔎 Следствие</span><span class="tag" id="hdr"></span><span class="grow"></span>
+    <span class="tag" id="roomTag"></span>
+    <button class="ghost" id="moreBtn">+2 мин</button>
+    <button class="ghost" id="skipBtn">Дальше ⏭</button>
+    <button class="ghost" id="rulesBtn">❔ Правила</button>
+    <button class="ghost" id="plBtn">👥 Игроки</button>
+    <button class="ghost" id="stopBtn">⏹ Завершить</button>
+    <button class="ghost" id="sndBtn">🔊</button>
+    <button class="ghost" id="fsBtn">⛶</button>
+  </header>
+  <section id="stage"></section>
+</div>
+<div class="modal" id="pmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">👥 Игроки</b><span class="grow"></span><button class="ghost" id="pmClose">✕</button></div><p class="muted">Если убрать игрока, его настоящие улики появятся на доске — дело останется решаемым.</p><div id="pmList"></div></div></div>
+<div class="modal" id="rmodal"><div class="box"><div style="display:flex;align-items:center"><b style="font-size:1.3em">❔ Правила</b><span class="grow"></span><button class="ghost" id="rmClose">✕</button></div><div class="rules" style="grid-template-columns:1fr 1fr;margin-top:.8em" id="rmBody"></div></div></div>
+<div id="offline">Нет связи с сервером… переподключаюсь</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null, prevS = null, off = 0, es = null, lastKey = '', sound = true, spoken = '';
+let roomCode = new URLSearchParams(location.search).get('room') || localStorage.getItem('sled_tv_room') || '';
+const now = () => Date.now() + off;
+const left = (t) => Math.max(0, Math.ceil((t - now()) / 1000));
+const mmss = (l) => Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+async function act(type, extra = {}) {
+  unlockAudio();
+  const r = await fetch('/sled/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tv: true, room: roomCode, type, ...extra }) }).then((r) => r.json()).catch(() => ({ error: 'Нет связи' }));
+  if (r.error) toast(r.error);
+  return !r.error;
+}
+$('#fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+$('#stopBtn').onclick = () => { if (confirm('Прекратить расследование и вернуться в лобби?')) act('lobby'); };
+$('#skipBtn').onclick = () => act('skip');
+$('#moreBtn').onclick = () => act('more');
+$('#sndBtn').onclick = () => { sound = !sound; $('#sndBtn').textContent = sound ? '🔊' : '🔇'; if (!sound) try { speechSynthesis.cancel(); } catch (e) {} };
+$('#plBtn').onclick = () => { $('#pmodal').classList.add('on'); renderPm(); };
+$('#pmClose').onclick = () => $('#pmodal').classList.remove('on');
+$('#rulesBtn').onclick = () => { $('#rmBody').innerHTML = rulesHtml(); $('#rmodal').classList.add('on'); };
+$('#rmClose').onclick = () => $('#rmodal').classList.remove('on');
+let AC = null;
+function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+document.addEventListener('click', unlockAudio);
+function beep(f, d, type = 'sine', v = .14, delay = 0) { if (!sound || !AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); }
+const typewriter = () => { for (let i = 0; i < 5; i++) beep(1800 + i * 40, .03, 'square', .03, i * .07); };
+const mystery = () => [220, 262, 311, 294].forEach((f, i) => beep(f, .6, 'triangle', .09, i * .35));
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .3, 'triangle', .1, i * .13));
+const sad = () => [392, 349, 311, 262].forEach((f, i) => beep(f, .45, 'triangle', .1, i * .3));
+let ruVoice = null;
+function pickVoice() { try { ruVoice = speechSynthesis.getVoices().find((x) => /^ru/i.test(x.lang)) || null; } catch (e) {} }
+try { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } catch (e) {}
+function say(t) { if (!sound || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[«»]/g, '')); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = 1.02; speechSynthesis.speak(u); } catch (e) {} }
+function once(key, fn) { if (spoken === key) return; spoken = key; fn(); }
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/sled/events?tv=1&room=' + encodeURIComponent(roomCode));
+  es.onopen = () => { $('#offline').style.display = 'none'; };
+  es.onmessage = (e) => {
+    prevS = S; S = JSON.parse(e.data); off = S.now - Date.now();
+    if (S.room && S.room !== roomCode) { roomCode = S.room; try { localStorage.setItem('sled_tv_room', roomCode); } catch (err) {} history.replaceState(null, '', '/sled/tv?room=' + roomCode); }
+    if (prevS && S.board && prevS.board && S.board.length > prevS.board.length) { typewriter(); const b = S.board[S.board.length - 1]; if (b.lab) say('Из лаборатории: ' + b.text); }
+    render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'grid'; es.close(); setTimeout(connect, 2500); };
+}
+connect();
+setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 4 * 60 * 1000);
+const P = (id) => S.players.find((p) => p.id === id) || { name: '—', color: '#999' };
+
+function renderPm() {
+  if (!S || !$('#pmodal').classList.contains('on')) return;
+  $('#pmList').innerHTML = S.players.map((p) => `<div class="prow"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span class="muted">${p.online ? 'в сети' : '<span style="color:var(--red)">нет связи</span>'}</span><span class="grow"></span><button class="red" data-rm="${p.id}">Убрать</button></div>`).join('');
+  $('#pmList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const pl = S.players.find((x) => x.id === Number(b.dataset.rm)); if (pl && confirm(`Убрать ${pl.name}?`)) act('kick', { id: pl.id }); }));
+}
+function rulesHtml() {
+  return `<div class="step"><div class="n">1 · Дело 📁</div><span>Игра придумывает преступление. У каждого подозреваемого было своё место и свой предмет (а в обычном и сложном деле — ещё и время прихода). Известно, где произошло преступление.</span></div>
+    <div class="step"><div class="n">2 · Улики 🗂</div><span>Улики разданы по телефонам — у каждого своя часть. Экран показывать нельзя: пересказывайте вслух или выкладывайте улику на общую доску 📌.</span></div>
+    <div class="step"><div class="n">3 · Таблица ▦</div><span>Отмечайте вместе в таблице: ✗ — точно нет, ✓ — точно да. Тот, кто был на месте преступления, — преступник. Нужно вычислить, кто это, чем и во сколько.</span></div>
+    <div class="step"><div class="n">4 · Версия ⚖️</div><span>Любой может выдвинуть версию — нужно большинство «за». Есть 2 запроса в лабораторию 🧪 за новой уликой. В режиме «предатель» один из вас подкуплен: часть его улик — ложь.</span></div>`;
+}
+const cornerQR = () => { const base = (S.info && S.info.urls && S.info.urls[0]) || location.origin + '/'; CornerQR.update(base.replace(/\/?$/, '/') + 'sled?r=' + S.room, S.room, !['lobby', 'end'].includes(S.phase)); };
+const vText = (v) => { const C = S.case; return `${esc(C.suspects[v.killer] || '?')} · ${esc(C.items[v.item] || '?')}${C.useT ? ' · ' + esc(C.times[v.time] || '?') : ''}`; };
+
+function render() {
+  if (!S) return; RulesVoice.tv(S, 'sled'); PauseUI.tv(S, act); cornerQR();
+  const playing = !['lobby', 'end'].includes(S.phase);
+  $('#hdr').textContent = S.case && playing ? `дело №${S.case.no}` : '';
+  $('#roomTag').textContent = S.phase === 'lobby' ? '' : 'комната ' + S.room;
+  for (const id of ['stopBtn', 'plBtn', 'rulesBtn', 'skipBtn']) $('#' + id).style.display = playing ? '' : 'none';
+  $('#moreBtn').style.display = S.phase === 'investigate' ? '' : 'none';
+  renderPm();
+  const key = JSON.stringify([S.phase, S.case && S.case.no, S.phase === 'lobby' || S.phase === 'end' ? [S.players, S.settings, S.info && S.info.urls] : S.players.map((p) => [p.id, p.voted, p.finalDone, p.tvDone]), S.grid, S.board, S.labLeft, S.proposal, S.lastRejected, S.result, S.winner, S.room]);
+  if (key !== lastKey) { lastKey = key; build(); }
+  tick();
+}
+function gridHtml() {
+  const C = S.case, cats = [['p', 'Место', C.places], ['i', 'Предмет', C.items]].concat(C.useT ? [['t', 'Время', C.times]] : []);
+  const head1 = `<tr><th></th>${cats.map(([, name, arr]) => `<th class="g sep" colspan="${arr.length}">${name}</th>`).join('')}</tr>`;
+  const head2 = `<tr><th></th>${cats.map(([c, , arr]) => arr.map((x, v) => `<th class="c ${v === 0 ? 'sep' : ''} ${c === 'p' && v === C.crimePlace ? 'crime' : ''}"><span>${c === 'p' && v === C.crimePlace ? '🩸 ' : ''}${esc(x)}</span></th>`).join('')).join('')}</tr>`;
+  const rows = C.suspects.map((s, si) => `<tr><th class="r">${esc(s)}</th>${cats.map(([c, , arr]) => arr.map((_, v) => { const st = S.grid[`${si}:${c}:${v}`] || 0; return `<td class="${v === 0 ? 'sep' : ''} ${st === 1 ? 'x' : st === 2 ? 'v' : ''} ${c === 'p' && v === C.crimePlace ? 'crime' : ''}">${st === 1 ? '✗' : st === 2 ? '✓' : ''}</td>`; }).join('')).join('')}</tr>`).join('');
+  return `<table class="grid">${head1}${head2}${rows}</table>`;
+}
+function build() {
+  const el = $('#stage'), st = S.settings;
+  if (S.phase === 'lobby' || S.phase === 'end') {
+    const base = (S.info && S.info.urls[0]) || location.origin + '/';
+    const url = base.replace(/\/?$/, '/') + 'sled?r=' + S.room;
+    const seg = (k, vals, labels) => `<span class="seg">${vals.map((v, i) => `<button class="${st[k] === v ? 'on' : ''}" data-set="${k}" data-val="${v}">${labels[i]}</button>`).join('')}</span>`;
+    const n = S.players.length;
+    const settings = `<div class="settings"><span>Сложность</span>${seg('diff', Object.keys(S.diffs), ['🟢 лёгкое — кто и чем', '🟡 обычное — кто, чем, когда', '🔴 сложное — 5 подозреваемых'])}
+        <span>Время</span>${seg('time', [900, 1200, 1800], ['15 мин', '20 мин', '30 мин'])}
+        <span>Предатель</span>${seg('traitor', [false, true], ['нет — все честные', '🕵️ да — один подкуплен (от 4 игроков)'])}
+        <span>Тема</span>${seg('theme', ['any'].concat(S.themes.map((t) => t.id)), ['🎲 любая'].concat(S.themes.map((t) => `${t.emoji} ${t.title}`)))}</div>`;
+    let endBlock = '';
+    if (S.phase === 'end' && S.winner) {
+      const w = S.winner, C = S.case;
+      const traitorLine = w.traitor ? `<div style="font-size:1.4em;margin:.4em 0">🕵️ Подкупленный свидетель — <b style="color:${P(w.traitor).color}">${esc(P(w.traitor).name)}</b>. ${w.caught ? 'Его <b style="color:var(--ok)">разоблачили</b>!' : 'Его <b style="color:var(--red)">не вычислили</b>.'}</div>` : '';
+      endBlock = `<div class="card" style="margin-bottom:1vh"><div class="verdict ${w.solved ? 'ok' : 'bad'}" style="font-size:2.2em">${w.solved ? '✅ Дело раскрыто!' : '❌ Дело не раскрыто'}</div>${C ? `<div style="font-size:1.2em">Преступник: <b>${esc(C.suspects[w.answer.killer])}</b> · ${esc(C.items[w.answer.item])}${C.useT ? ' · ' + esc(C.times[w.answer.time]) : ''}</div>` : ''}${traitorLine}
+        <div class="chips" style="justify-content:flex-start;margin-top:.5em">${S.players.filter((p) => p.inGame).slice().sort((a, b) => b.score - a.score).map((p) => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <b>${p.score}</b>${w.gain && w.gain[p.id] ? ` <span style="color:var(--ok)">+${w.gain[p.id]}</span>` : ''}</span>`).join('')}</div></div>`;
+    }
+    el.innerHTML = `<div class="lobby">
+      <div class="qrbox"><div class="qr" id="qr"></div><div class="url">${esc(base.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div><div class="room muted">код <b>${esc(S.room)}</b></div></div>
+      <div>${endBlock || `<div class="title">Следствие</div><div class="muted" style="font-size:1.1em;margin:.3em 0">Кооперативный детектив: у каждого своя часть улик. Сложите их вместе и вычислите преступника — без угадывания, чистой логикой. От 3 до 10 игроков, 15–30 минут.</div>`}
+        <div class="chips" style="justify-content:flex-start">${S.players.map((p) => `<span class="chip" style="${p.online ? '' : 'opacity:.45'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.score ? ` · ${p.score}` : ''} <span style="opacity:.5;cursor:pointer" data-kick="${p.id}">✕</span></span>`).join('') || '<span class="muted">Ждём сыщиков…</span>'}</div>
+        ${settings}
+        <button id="startBtn" ${n < 3 ? 'disabled' : ''}>${S.phase === 'end' ? '📁 Новое дело' : 'Начать расследование'}${n < 3 ? ` (ещё ${3 - n})` : ''}</button></div>
+      <div class="rules">${rulesHtml()}</div></div>`;
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { $('#qr').textContent = url; }
+    el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { let v = b.dataset.val; v = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v; act('settings', { value: { [b.dataset.set]: v } }); }));
+    el.querySelectorAll('[data-kick]').forEach((x) => (x.onclick = () => act('kick', { id: Number(x.dataset.kick) })));
+    $('#startBtn').onclick = () => act('start');
+    if (S.phase === 'end' && S.winner) once('end' + S.case.no, () => { S.winner.solved ? fanfare() : sad(); say(S.winner.solved ? 'Дело раскрыто!' : 'Дело осталось нераскрытым.'); });
+    return;
+  }
+  const C = S.case;
+  if (S.phase === 'intro') {
+    el.innerHTML = `<div class="center"><div class="dossier"><div class="stamp">СЕКРЕТНО</div><h2>${C.emoji} Дело №${C.no}: ${esc(C.title)}</h2><p>${esc(C.intro)}</p><p><b>${esc(C.crime)}</b></p><p>Подозреваемые: ${C.suspects.map(esc).join(', ')}.</p></div>
+      <div class="sub" style="font-size:1.4em;color:var(--muted)">📱 Изучите свои улики на телефоне. Экран никому не показывайте — только пересказывайте!</div></div>`;
+    once('intro' + C.no, () => { mystery(); say(`Дело номер ${C.no}. ${C.title}. ${C.intro} ${C.crime} Изучите свои улики.`); });
+    return;
+  }
+  const caseCard = `<div class="card crime"><b>🩸 ${esc(C.crime)}</b><div class="muted" style="font-size:.85em;margin-top:.3em">Кто был там — тот и преступник. Вычислите: кто, ${C.useT ? 'с чем и во сколько пришёл' : 'и с чем'}.</div></div>
+    <div class="card list"><h3>${C.emoji} ${esc(C.title)}</h3><b>Подозреваемые:</b> ${C.suspects.map(esc).join(', ')}<br><b>Места:</b> ${C.places.map(esc).join(', ')}<br><b>Предметы:</b> ${C.items.map(esc).join(', ')}${C.useT ? `<br><b>Время прихода:</b> ${C.times.join(', ')}` : ''}</div>
+    <div class="card"><div class="timer" id="tmr"></div><div class="muted" style="text-align:center">🧪 Запросов в лабораторию: ${S.labLeft} · улик роздано: ${C.totalClues}${S.traitorMode ? '<br>🕵️ Среди вас подкупленный свидетель!' : ''}</div></div>`;
+  const board = `<div class="card board" style="flex:1;min-height:0"><h3>📌 Доска улик (${S.board.length})</h3>${S.board.length ? S.board.slice().reverse().map((b) => `<div class="note ${b.lab ? 'lab' : ''}">${esc(b.text)}<div class="by">${b.lab ? '🧪 лаборатория' : '— ' + esc(P(b.by).name) + (b.left ? ' (ушёл)' : '')}</div></div>`).join('') : '<div class="muted">Пока пусто. Выкладывайте улики с телефона (📌) или пересказывайте вслух.</div>'}</div>`;
+  const rej = S.lastRejected ? `<div class="card" style="border-color:var(--red)">⚖️ Версия «${vText(S.lastRejected)}» отклонена (${S.lastRejected.yes} из ${S.lastRejected.total} «за»).</div>` : '';
+  el.innerHTML = `<div class="inv"><div class="col">${caseCard}</div><div class="col" style="align-items:center;justify-content:center">${gridHtml()}<div class="muted" style="margin-top:.6em">Отмечайте с телефона: ✗ — точно нет, ✓ — точно да</div>${rej}</div><div class="col">${board}</div></div>${overlay()}`;
+  if (S.phase === 'investigate') once('inv' + C.no, () => say('Расследование началось!'));
+}
+function overlay() {
+  const C = S.case;
+  if (S.phase === 'vote' && S.proposal) {
+    const pr = S.proposal;
+    once('vote' + pr.by + pr.killer + pr.item + pr.time, () => { beep(660, .2); say(`${P(pr.by).name} выдвигает версию: ${C.suspects[pr.killer]}, ${C.items[pr.item]}${C.useT ? ', в ' + C.times[pr.time] : ''}. Голосуйте!`); });
+    return `<div class="overlay"><div class="big">⚖️ Версия от ${esc(P(pr.by).name)}</div><div class="version">${vText(pr)}</div><div class="sub">Согласны? Голосуйте на телефонах — нужно больше половины «за». Таймер расследования стоит.</div>
+      <div class="chips">${S.players.filter((p) => p.inGame).map((p) => `<span class="chip ${pr.yes.includes(p.id) ? 'done' : pr.no.includes(p.id) ? 'no' : ''}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${pr.yes.includes(p.id) ? ' ✓' : pr.no.includes(p.id) ? ' ✗' : ''}</span>`).join('')}</div><div class="count" id="cnt"></div></div>`;
+  }
+  if (S.phase === 'final') {
+    once('final' + C.no, () => { beep(440, .5, 'sawtooth', .06); say('Время вышло! Последнее совещание: каждый выбирает свою версию.'); });
+    return `<div class="overlay"><div class="big">⏰ Время вышло!</div><div class="sub">Последнее совещание: каждый выбирает на телефоне свою версию. Ответ следствия — то, что выбрало большинство.</div>
+      <div class="chips">${S.players.filter((p) => p.inGame).map((p) => `<span class="chip ${p.finalDone ? 'done' : ''}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.finalDone ? ' ✓' : ''}</span>`).join('')}</div><div class="count" id="cnt"></div></div>`;
+  }
+  if ((S.phase === 'reveal' || S.phase === 'traitorVote') && S.result) {
+    const r = S.result, A = S.answer, sol = S.sol;
+    const rows = C.suspects.map((s, i) => ({ s, i })).map(({ s, i }) => `<tr class="${i === A.killer ? 'k' : ''}"><td>${i === A.killer ? '🔪 ' : ''}${esc(s)}</td><td>${esc(C.places[sol.p[i]])}</td><td>${esc(C.items[sol.i[i]])}</td>${C.useT ? `<td>${C.times[sol.t[i]]}</td>` : ''}</tr>`).join('');
+    once('rev' + C.no, () => { r.solved ? fanfare() : sad(); say(r.solved ? `Дело раскрыто! Преступник — ${C.suspects[A.killer]}.` : `Увы, ошибка. На самом деле преступник — ${C.suspects[A.killer]}, ${C.items[A.item]}${C.useT ? ', в ' + C.times[A.time] : ''}.`); });
+    const tv = S.phase === 'traitorVote' ? `<div class="card" style="font-size:1.2em">🕵️ А теперь — кто подкупленный свидетель? Голосуйте на телефонах! <div class="chips" style="margin-top:.4em">${S.players.filter((p) => p.inGame).map((p) => `<span class="chip ${p.tvDone ? 'done' : ''}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.tvDone ? ' ✓' : ''}</span>`).join('')}</div> <span class="count" id="cnt" style="font-size:1.4em"></span></div>` : '';
+    if (S.phase === 'traitorVote') once('tv' + C.no, () => say('Кто был подкупленным свидетелем? Голосуйте!'));
+    return `<div class="overlay"><div class="verdict ${r.solved ? 'ok' : 'bad'}">${r.solved ? '✅ Дело раскрыто!' : '❌ Ошибка следствия'}</div>
+      ${r.solved ? `<div class="stars">${'⭐'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div>` : ''}
+      <div class="chk"><span class="${r.ok.killer ? 'ok' : 'bad'}">${r.ok.killer ? '✓' : '✗'} ${esc(C.suspects[r.version.killer] || '—')}</span><span class="${r.ok.item ? 'ok' : 'bad'}">${r.ok.item ? '✓' : '✗'} ${esc(C.items[r.version.item] || '—')}</span>${C.useT ? `<span class="${r.ok.time ? 'ok' : 'bad'}">${r.ok.time ? '✓' : '✗'} ${C.times[r.version.time] || '—'}</span>` : ''}</div>
+      <table class="sol"><tr><th>Подозреваемый</th><th>Место</th><th>Предмет</th>${C.useT ? '<th>Пришёл</th>' : ''}</tr>${rows}</table>
+      <div class="muted">${r.how === 'final' ? 'Ответ выбран большинством на последнем совещании' : 'Версия принята голосованием'} · ${Math.floor(r.usedSec / 60)} мин ${r.usedSec % 60} сек · лаборатория: ${r.labUsed}</div>${tv}</div>`;
+  }
+  return '';
+}
+function tick() {
+  if (!S) return;
+  const t = $('#tmr'); if (t) { const l = S.phase === 'investigate' ? left(S.endsAt) : Math.ceil((S.invLeft || 0) / 1000); t.textContent = '⏱ ' + mmss(l); t.classList.toggle('low', S.phase === 'investigate' && l <= 60); }
+  const c = $('#cnt'); if (c) c.textContent = '⏱ ' + left(S.endsAt);
+}
+setInterval(tick, 250);
+</script>
+</body>
+</html>
