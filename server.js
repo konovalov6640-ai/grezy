@@ -382,13 +382,43 @@ function serveCard(res, id) {
   res.writeHead(404); res.end();
 }
 
-function serveStatic(res, rel) {
+// Статика: сжатие gzip для текстовых файлов, ETag (браузер не качает файл повторно, если он не менялся),
+// кэш в памяти (файл читается и сжимается один раз, пока не изменится на диске).
+const zlib = require('zlib');
+const staticCache = new Map();
+const ZIP_EXT = new Set(['.html', '.js', '.css', '.svg', '.json', '.txt']);
+const LONG_CACHE = new Set(['qrcode.js']); // редко меняются — браузер хранит сутки
+function loadStatic(fp, cb) {
+  fs.stat(fp, (err, st) => {
+    if (err || !st.isFile()) return cb(err || new Error('not file'));
+    const c = staticCache.get(fp);
+    if (c && c.mtime === st.mtimeMs && c.size === st.size) return cb(null, c);
+    fs.readFile(fp, (err2, buf) => {
+      if (err2) return cb(err2);
+      const ext = path.extname(fp).toLowerCase();
+      const e = { mtime: st.mtimeMs, size: st.size, buf, ext,
+        etag: '"' + crypto.createHash('sha1').update(buf).digest('base64').slice(0, 16) + '"',
+        gz: ZIP_EXT.has(ext) && buf.length > 1024 ? zlib.gzipSync(buf, { level: 9 }) : null };
+      staticCache.set(fp, e);
+      cb(null, e);
+    });
+  });
+}
+function serveStatic(req, res, rel) {
   const fp = path.normalize(path.join(PUB, rel));
   if (!fp.startsWith(PUB)) { res.writeHead(403); return res.end(); }
-  fs.readFile(fp, (err, buf) => {
+  loadStatic(fp, (err, e) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Не найдено'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(fp).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(buf);
+    const long = LONG_CACHE.has(path.basename(fp)) || e.ext === '.mp3';
+    const head = { 'Content-Type': MIME[e.ext] || 'application/octet-stream', 'Cache-Control': long ? 'public, max-age=86400' : 'no-cache', ETag: e.etag };
+    if (e.gz) head.Vary = 'Accept-Encoding';
+    if (req.headers['if-none-match'] === e.etag) { res.writeHead(304, head); return res.end(); }
+    const useGz = e.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    const body = useGz ? e.gz : e.buf;
+    if (useGz) head['Content-Encoding'] = 'gzip';
+    head['Content-Length'] = body.length;
+    res.writeHead(200, head);
+    res.end(req.method === 'HEAD' ? undefined : body);
   });
 }
 
@@ -488,36 +518,36 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && p.startsWith('/card/')) return serveCard(res, p.slice(6));
     if (req.method === 'GET') {
-      if (p === '/') return serveStatic(res, 'index.html');
-      if (p === '/p') return serveStatic(res, 'phone.html');
-      if (p === '/tv') return serveStatic(res, 'tv.html');
-      if (p === '/sub' || p === '/sub/') return serveStatic(res, 'sub.html');
-      if (p === '/sub/tv') return serveStatic(res, 'sub-tv.html');
-      if (p === '/quiz' || p === '/quiz/') return serveStatic(res, 'quiz.html');
-      if (p === '/quiz/tv') return serveStatic(res, 'quiz-tv.html');
-      if (p === '/draw' || p === '/draw/') return serveStatic(res, 'draw.html');
-      if (p === '/draw/tv') return serveStatic(res, 'draw-tv.html');
-      if (p === '/art' || p === '/art/') return serveStatic(res, 'art.html');
-      if (p === '/art/tv') return serveStatic(res, 'art-tv.html');
-      if (p === '/bunker' || p === '/bunker/') return serveStatic(res, 'bunker.html');
-      if (p === '/bunker/tv') return serveStatic(res, 'bunker-tv.html');
-      if (p === '/dip' || p === '/dip/') return serveStatic(res, 'dip.html');
-      if (p === '/dip/tv') return serveStatic(res, 'dip-tv.html');
-      if (p === '/birzha' || p === '/birzha/') return serveStatic(res, 'birzha.html');
-      if (p === '/birzha/tv') return serveStatic(res, 'birzha-tv.html');
-      if (p === '/brehnya' || p === '/brehnya/') return serveStatic(res, 'brehnya.html');
-      if (p === '/brehnya/tv') return serveStatic(res, 'brehnya-tv.html');
-      if (p === '/agent' || p === '/agent/') return serveStatic(res, 'agent.html');
-      if (p === '/agent/tv') return serveStatic(res, 'agent-tv.html');
-      if (p === '/whois' || p === '/whois/') return serveStatic(res, 'whois.html');
-      if (p === '/whois/tv') return serveStatic(res, 'whois-tv.html');
-      if (p === '/croc' || p === '/croc/') return serveStatic(res, 'croc.html');
-      if (p === '/croc/tv') return serveStatic(res, 'croc-tv.html');
-      if (p === '/opros' || p === '/opros/') return serveStatic(res, 'opros.html');
-      if (p === '/opros/tv') return serveStatic(res, 'opros-tv.html');
-      if (p === '/sled' || p === '/sled/') return serveStatic(res, 'sled.html');
-      if (p === '/sled/tv') return serveStatic(res, 'sled-tv.html');
-      return serveStatic(res, p.slice(1));
+      if (p === '/') return serveStatic(req, res, 'index.html');
+      if (p === '/p') return serveStatic(req, res, 'phone.html');
+      if (p === '/tv') return serveStatic(req, res, 'tv.html');
+      if (p === '/sub' || p === '/sub/') return serveStatic(req, res, 'sub.html');
+      if (p === '/sub/tv') return serveStatic(req, res, 'sub-tv.html');
+      if (p === '/quiz' || p === '/quiz/') return serveStatic(req, res, 'quiz.html');
+      if (p === '/quiz/tv') return serveStatic(req, res, 'quiz-tv.html');
+      if (p === '/draw' || p === '/draw/') return serveStatic(req, res, 'draw.html');
+      if (p === '/draw/tv') return serveStatic(req, res, 'draw-tv.html');
+      if (p === '/art' || p === '/art/') return serveStatic(req, res, 'art.html');
+      if (p === '/art/tv') return serveStatic(req, res, 'art-tv.html');
+      if (p === '/bunker' || p === '/bunker/') return serveStatic(req, res, 'bunker.html');
+      if (p === '/bunker/tv') return serveStatic(req, res, 'bunker-tv.html');
+      if (p === '/dip' || p === '/dip/') return serveStatic(req, res, 'dip.html');
+      if (p === '/dip/tv') return serveStatic(req, res, 'dip-tv.html');
+      if (p === '/birzha' || p === '/birzha/') return serveStatic(req, res, 'birzha.html');
+      if (p === '/birzha/tv') return serveStatic(req, res, 'birzha-tv.html');
+      if (p === '/brehnya' || p === '/brehnya/') return serveStatic(req, res, 'brehnya.html');
+      if (p === '/brehnya/tv') return serveStatic(req, res, 'brehnya-tv.html');
+      if (p === '/agent' || p === '/agent/') return serveStatic(req, res, 'agent.html');
+      if (p === '/agent/tv') return serveStatic(req, res, 'agent-tv.html');
+      if (p === '/whois' || p === '/whois/') return serveStatic(req, res, 'whois.html');
+      if (p === '/whois/tv') return serveStatic(req, res, 'whois-tv.html');
+      if (p === '/croc' || p === '/croc/') return serveStatic(req, res, 'croc.html');
+      if (p === '/croc/tv') return serveStatic(req, res, 'croc-tv.html');
+      if (p === '/opros' || p === '/opros/') return serveStatic(req, res, 'opros.html');
+      if (p === '/opros/tv') return serveStatic(req, res, 'opros-tv.html');
+      if (p === '/sled' || p === '/sled/') return serveStatic(req, res, 'sled.html');
+      if (p === '/sled/tv') return serveStatic(req, res, 'sled-tv.html');
+      return serveStatic(req, res, p.slice(1));
     }
     res.writeHead(405); res.end();
   } catch (e) {

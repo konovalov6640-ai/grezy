@@ -55,6 +55,11 @@ server.js — сам «Грёзы» + маршрутизация + общие в
   • раздаёт public/, маршруты /, /tv, /p, /sub, /sub/tv, … /dip/tv;
   • /api/which?code= — определяет, к какой игре относится код комнаты;
   • /ping, MIME-типы (mp3, ogg и т. д.), лимит тела запроса 400 КБ;
+  • статика (serveStatic): html/js/css сжимаются gzip (в 3–4 раза меньше),
+    у каждого файла ETag — браузер не качает файл заново, если он не менялся
+    (ответ 304). Файлы держатся в памяти, пока не изменятся на диске.
+    qrcode.js и mp3 браузер хранит сутки (LONG_CACHE), остальное проверяет
+    при каждом открытии — после обновления игры все сразу видят новую версию;
   • подключает модули игр:
       for (const m of [sub, quiz, draw, art, bunkerGame, dip, birzha, brehnya, agent, whois, croc, opros, sled])
         m.init({ readBody, json, netInfo, codeTaken });
